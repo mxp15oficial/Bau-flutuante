@@ -131,42 +131,37 @@ floating.setOnClickListener(v -> {
         webView.loadUrl(PLATFORM);
     }
 
-    // Injeta a navegação pelo Vue Router da própria aplicação, sem trocar de origem
-    // e sem recriar o WebView. Assim cookies, localStorage e sessão permanecem intactos.
+    // Injeta a abertura da rota real no mesmo domínio e no mesmo WebView.
+    // A navegação completa evita depender de referências internas do Vue Router,
+    // que podem não estar expostas no bundle de produção.
     private void openTreasureInCurrentOrigin() {
         if (webView == null) return;
-        pageStatus.setText("Abrindo o Baú na sessão atual...");
+        pageStatus.setText("Injetando abertura do Treasure Box na sessão atual...");
         String js =
             "(function(){" +
             "try{" +
             "if(!location.origin||location.origin==='null')return 'no-origin';" +
-            "var app=document.querySelector('#app');" +
-            "var router=null;" +
-            "if(app&&app.__vue_app__&&app.__vue_app__.config&&app.__vue_app__.config.globalProperties)router=app.__vue_app__.config.globalProperties.$router;" +
-            "if(!router&&app&&app.__vueParentComponent&&app.__vueParentComponent.appContext)router=app.__vueParentComponent.appContext.config.globalProperties.$router;" +
-            "if(router&&typeof router.push==='function'){" +
-            "var id=(new URLSearchParams(location.search)).get('ai')||(new URLSearchParams(location.search)).get('activityId')||'11';" +
-            "var target='/treasurebox?activityId='+encodeURIComponent(id);" +
-            "var moved=false;" +
-            "router.push({path:'/treasurebox',query:{activityId:id}}).then(function(){moved=true;}).catch(function(){location.assign(target);});" +
-            "setTimeout(function(){if(!moved&&!/\\/treasurebox(?:\\/|$)/i.test(location.pathname))location.assign(target);},1800);" +
-            "return 'router';" +
-            "}" +
-            "var id=(new URLSearchParams(location.search)).get('ai')||(new URLSearchParams(location.search)).get('activityId')||'11';" +
-            "location.assign('/treasurebox?activityId='+encodeURIComponent(id));" +
-            "return 'navigate';" +
+            "var params=new URLSearchParams(location.search);" +
+            "var id=params.get('ai')||params.get('activityId')||'11';" +
+            "var target=new URL('/treasurebox',location.origin);" +
+            "target.searchParams.set('activityId',id);" +
+            "if(location.pathname.toLowerCase()==='/treasurebox'&&params.get('activityId')===id)return 'already-there';" +
+            "location.href=target.href;" +
+            "return 'navigating';" +
             "}catch(e){return 'error:'+String(e&&e.message||e);}" +
             "})();";
         webView.evaluateJavascript(js, value -> {
             if (pageStatus == null) return;
-            if ("\"no-origin\"".equals(value)) {
-                pageStatus.setText("Não consegui identificar a origem da plataforma. Tente abrir a plataforma novamente.");
-            } else if (value != null && value.startsWith("\"error:")) {
-                pageStatus.setText("Falha ao abrir o Baú: " + value);
-            } else if ("\"router\"".equals(value) || "\"navigate\"".equals(value)) {
-                pageStatus.setText("Solicitação enviada. Aguardando a página do Baú...");
+            if ("\\"no-origin\\"".equals(value)) {
+                pageStatus.setText("Não consegui identificar o domínio da plataforma.");
+            } else if (value != null && value.startsWith("\\"error:")) {
+                pageStatus.setText("Falha na injeção para abrir o Baú: " + value);
+            } else if ("\\"already-there\\"".equals(value)) {
+                pageStatus.setText("Você já está na página do Treasure Box.");
+            } else if ("\\"navigating\\"".equals(value)) {
+                pageStatus.setText("Código injetado. Carregando o Treasure Box na sessão atual...");
             } else {
-                pageStatus.setText("Não foi possível iniciar a navegação para o Baú.");
+                pageStatus.setText("A plataforma não confirmou a navegação para o Treasure Box.");
             }
         });
     }
