@@ -6,53 +6,84 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.webkit.CookieManager;
+import android.webkit.WebChromeClient;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 public class MainActivity extends Activity {
+
     private static final int OVERLAY_REQUEST = 501;
+    private WebView webView;
+
+    private final String PLATFORM =
+        "https://bet5996b.com/?ai=11&ic=FMB8H2RPRGCY4&ch=15&ph=9bs";
+
+    private final String TREASURE =
+        "https://vw2v10z0v.com/treasurebox";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        showScreen();
-    }
 
-    private void showScreen() {
+        CookieManager.getInstance().setAcceptCookie(true);
+
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(32, 48, 32, 32);
         layout.setBackgroundColor(0xFF171717);
 
-        TextView title = new TextView(this);
-        title.setText("BAÚ FLUTUANTE");
-        title.setTextColor(0xFFFFFFFF);
-        title.setTextSize(25);
-        title.setPadding(0, 0, 0, 24);
-        layout.addView(title);
+        Button platform = new Button(this);
+        platform.setText("ABRIR PLATAFORMA");
+        layout.addView(platform);
 
-        TextView info = new TextView(this);
-        info.setText("Para mostrar a lua por cima de outros aplicativos, permita a opção “Sobrepor a outros apps”. Essa permissão é controlada pelo Android.");
-        info.setTextColor(0xFFFFFFFF);
-        info.setTextSize(16);
-        info.setPadding(0, 0, 0, 24);
-        layout.addView(info);
+        Button treasure = new Button(this);
+        treasure.setText("ENTRAR NO TREASURE BOX");
+        layout.addView(treasure);
 
-        Button start = new Button(this);
-        start.setText("ATIVAR LUA FLUTUANTE");
-        start.setOnClickListener(v -> {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
-                Intent permission = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:" + getPackageName()));
+        Button floating = new Button(this);
+        floating.setText("ATIVAR LUA FLUTUANTE");
+        layout.addView(floating);
+
+        webView = new WebView(this);
+        webView.setLayoutParams(new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1
+        ));
+
+        webView.getSettings().setJavaScriptEnabled(true);
+        webView.getSettings().setDomStorageEnabled(true);
+        webView.getSettings().setDatabaseEnabled(true);
+        webView.setWebViewClient(new WebViewClient());
+        webView.setWebChromeClient(new WebChromeClient());
+
+        CookieManager.getInstance()
+            .setAcceptThirdPartyCookies(webView, true);
+
+        layout.addView(webView);
+        setContentView(layout);
+
+        platform.setOnClickListener(v -> webView.loadUrl(PLATFORM));
+        treasure.setOnClickListener(v -> webView.loadUrl(TREASURE));
+
+        floating.setOnClickListener(v -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                && !Settings.canDrawOverlays(this)) {
+                Intent permission = new Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName())
+                );
                 startActivityForResult(permission, OVERLAY_REQUEST);
             } else {
                 startFloatingService();
             }
         });
-        layout.addView(start);
 
-        setContentView(layout);
+        if (getIntent().getBooleanExtra("open_treasure", false)) {
+            webView.loadUrl(TREASURE);
+        } else {
+            webView.loadUrl(PLATFORM);
+        }
     }
 
     private void startFloatingService() {
@@ -62,14 +93,35 @@ public class MainActivity extends Activity {
         } else {
             startService(service);
         }
-        finish();
     }
+
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == OVERLAY_REQUEST && (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this))) {
+
+        if (requestCode == OVERLAY_REQUEST &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+             Settings.canDrawOverlays(this))) {
             startFloatingService();
         }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (webView != null) {
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
     }
 }

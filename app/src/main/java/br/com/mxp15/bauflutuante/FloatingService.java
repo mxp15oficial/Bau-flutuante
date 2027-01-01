@@ -204,7 +204,22 @@ public class FloatingService extends Service {
 
         Button openChest = new Button(this);
         openChest.setText("ABRIR BAÚ");
-        openChest.setOnClickListener(v -> checkBackend(total, openChest));
+        openChest.setTextColor(Color.WHITE);
+        openChest.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFC41428));
+        openChest.setOnClickListener(v -> {
+            try {
+                Intent intent = new Intent(this, MainActivity.class);
+                intent.putExtra("open_treasure", true);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+            } catch (Exception e) {
+                android.widget.Toast.makeText(
+                    this,
+                    "Não foi possível abrir o baú dentro do aplicativo.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show();
+            }
+        });
         box.addView(openChest);
     }
 
