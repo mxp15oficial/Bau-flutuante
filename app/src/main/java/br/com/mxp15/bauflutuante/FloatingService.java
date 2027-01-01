@@ -199,7 +199,7 @@ public class FloatingService extends Service {
         total.setTextSize(16);
         total.setGravity(Gravity.CENTER);
         total.setPadding(0, dp(12), 0, dp(18));
-        total.setText("Toque em ABRIR BAÚ para consultar a API.");
+        total.setText("Entre na área de convites da plataforma para visualizar seus baús e metas.\n\nToque em ABRIR BAÚ para abrir a página de convites.");
         box.addView(total);
 
         Button openChest = new Button(this);
@@ -210,50 +210,20 @@ public class FloatingService extends Service {
             try {
                 Intent intent = new Intent(this, MainActivity.class);
                 intent.putExtra("open_treasure", true);
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 startActivity(intent);
+                hidePanel();
             } catch (Exception e) {
                 android.widget.Toast.makeText(
                     this,
-                    "Não foi possível abrir o baú dentro do aplicativo.",
+                    "Falha ao abrir a página: " + e.getMessage(),
                     android.widget.Toast.LENGTH_LONG
                 ).show();
             }
         });
         box.addView(openChest);
-    }
-
-    private void checkBackend(TextView status, Button button) {
-        button.setEnabled(false);
-        button.setText("VERIFICANDO...");
-        status.setText("Consultando o servidor seguro...");
-        new Thread(() -> {
-            String message;
-            HttpURLConnection connection = null;
-            try {
-                URL url = new URL("https://bau-flutuante.vercel.app/api/treasure-box/status");
-                connection = (HttpURLConnection) url.openConnection();
-                connection.setRequestMethod("GET");
-                connection.setConnectTimeout(10000);
-                connection.setReadTimeout(10000);
-                int code = connection.getResponseCode();
-                if (code == 200) {
-                    message = "API online. Integração com a plataforma ainda pendente.";
-                } else {
-                    message = "Servidor respondeu com erro HTTP " + code + ".";
-                }
-            } catch (Exception e) {
-                message = "Não foi possível conectar à API. Verifique sua internet.";
-            } finally {
-                if (connection != null) connection.disconnect();
-            }
-            final String result = message;
-            new Handler(Looper.getMainLooper()).post(() -> {
-                status.setText(result);
-                button.setEnabled(true);
-                button.setText("ABRIR BAÚ");
-            });
-        }).start();
     }
 
     private void hidePanel() {
