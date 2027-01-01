@@ -146,21 +146,40 @@ public class MainActivity extends Activity {
         webView.loadUrl(PLATFORM);
     }
 
-    // Navega para a rota oficial no MESMO host que já está autenticado.
-    // A rota relativa mantém cookies e armazenamento da origem atual; não troca para domínio externo.
+    // Injeta a navegação pelo Vue Router da própria aplicação, sem trocar de origem
+    // e sem recriar o WebView. Assim cookies, localStorage e sessão permanecem intactos.
     private void openTreasureInCurrentOrigin() {
         if (webView == null) return;
-        pageStatus.setText("Abrindo o baú oficial nesta mesma sessão...");
+        pageStatus.setText("Injetando o Baú oficial na sessão atual...");
         String js =
             "(function(){" +
+            "try{" +
             "if(!location.origin||location.origin==='null')return 'no-origin';" +
-            "var target=new URL('/treasurebox?activityId=11',location.origin);" +
-            "location.assign(target.toString());" +
-            "return 'navigating';" +
+            "var q={activityId:'11',ai:'11',ic:'FMB8H2RPRGCY4',ch:'15',ph:'9bs'};" +
+            "var app=document.querySelector('#app');" +
+            "var router=null;" +
+            "if(app&&app.__vue_app__&&app.__vue_app__.config&&app.__vue_app__.config.globalProperties)router=app.__vue_app__.config.globalProperties.$router;" +
+            "if(!router&&app&&app.__vueParentComponent&&app.__vueParentComponent.appContext)router=app.__vueParentComponent.appContext.config.globalProperties.$router;" +
+            "if(router&&typeof router.push==='function'){" +
+            "router.push({path:'/treasurebox',query:q});" +
+            "return 'router';" +
+            "}" +
+            "var target=new URL('/treasurebox',location.origin);Object.keys(q).forEach(function(k){target.searchParams.set(k,q[k]);});" +
+            "history.pushState({bauTreasure:true},'',target.pathname+target.search);" +
+            "window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));" +
+            "return 'spa';" +
+            "}catch(e){return 'error:'+String(e&&e.message||e);}" +
             "})();";
         webView.evaluateJavascript(js, value -> {
-            if (pageStatus != null && "\"no-origin\"".equals(value)) {
-                pageStatus.setText("Não foi possível identificar a origem autenticada. A página atual foi mantida.");
+            if (pageStatus == null) return;
+            if ("\"no-origin\"".equals(value)) {
+                pageStatus.setText("Origem autenticada não identificada. A página foi mantida.");
+            } else if (value != null && value.startsWith("\"error:")) {
+                pageStatus.setText("A injeção não foi concluída: " + value);
+            } else if ("\"router\"".equals(value) || "\"spa\"".equals(value)) {
+                pageStatus.setText("Código injetado. Aguardando a interface oficial do Baú...");
+            } else {
+                pageStatus.setText("A página não expôs o roteador do Baú. Sessão mantida; nenhum domínio externo foi aberto.");
             }
         });
     }
