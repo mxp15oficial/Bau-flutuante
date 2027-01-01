@@ -152,13 +152,13 @@ floating.setOnClickListener(v -> {
             "})();";
         webView.evaluateJavascript(js, value -> {
             if (pageStatus == null) return;
-            if ("\\"no-origin\\"".equals(value)) {
+            if (value != null && value.contains("no-origin")) {
                 pageStatus.setText("Não consegui identificar o domínio da plataforma.");
-            } else if (value != null && value.startsWith("\\"error:")) {
+            } else if (value != null && value.contains("error:")) {
                 pageStatus.setText("Falha na injeção para abrir o Baú: " + value);
-            } else if ("\\"already-there\\"".equals(value)) {
+            } else if (value != null && value.contains("already-there")) {
                 pageStatus.setText("Você já está na página do Treasure Box.");
-            } else if ("\\"navigating\\"".equals(value)) {
+            } else if (value != null && value.contains("navigating")) {
                 pageStatus.setText("Código injetado. Carregando o Treasure Box na sessão atual...");
             } else {
                 pageStatus.setText("A plataforma não confirmou a navegação para o Treasure Box.");
