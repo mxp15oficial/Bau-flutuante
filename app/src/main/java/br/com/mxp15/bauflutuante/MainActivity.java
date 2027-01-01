@@ -94,7 +94,8 @@ public class MainActivity extends Activity {
                     return;
                 }
                 if (isTreasurePage(url)) {
-                    pageStatus.setText("Tela oficial do Baú aberta na sessão atual.");
+                    pageStatus.setText("Baú carregado. Verificando os cartões disponíveis...");
+                    tryClickRealChestButton(view);
                 } else {
                     pageStatus.setText("Página carregada.");
                 }
@@ -149,12 +150,11 @@ public class MainActivity extends Activity {
     // e sem recriar o WebView. Assim cookies, localStorage e sessão permanecem intactos.
     private void openTreasureInCurrentOrigin() {
         if (webView == null) return;
-        pageStatus.setText("Injetando o Baú oficial na sessão atual...");
+        pageStatus.setText("Abrindo o Baú na sessão atual...");
         String js =
             "(function(){" +
             "try{" +
             "if(!location.origin||location.origin==='null')return 'no-origin';" +
-            "var q={activityId:'11',ai:'11',ic:'FMB8H2RPRGCY4',ch:'15',ph:'9bs'};" +
             "var app=document.querySelector('#app');" +
             "var router=null;" +
             "if(app&&app.__vue_app__&&app.__vue_app__.config&&app.__vue_app__.config.globalProperties)router=app.__vue_app__.config.globalProperties.$router;" +
@@ -163,28 +163,24 @@ public class MainActivity extends Activity {
             "router.push({path:'/treasurebox',query:{activityId:'11'}});" +
             "return 'router';" +
             "}" +
-            "var target=new URL('/treasurebox?activityId=11',location.origin);" +
-            "history.pushState({bauTreasure:true},'',target.pathname+target.search);" +
-            "window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));" +
-            "return 'spa';" +
+            "location.assign('/treasurebox?activityId=11');" +
+            "return 'navigate';" +
             "}catch(e){return 'error:'+String(e&&e.message||e);}" +
             "})();";
         webView.evaluateJavascript(js, value -> {
             if (pageStatus == null) return;
-            if ("\"no-origin\"".equals(value)) {
-                pageStatus.setText("Origem autenticada não identificada. A página foi mantida.");
-            } else if (value != null && value.startsWith("\"error:")) {
-                pageStatus.setText("A injeção não foi concluída: " + value);
-            } else if ("\"router\"".equals(value) || "\"spa\"".equals(value)) {
-                pageStatus.setText("Código injetado. Aguardando a interface oficial do Baú...");
+            if ("\\"no-origin\\"".equals(value)) {
+                pageStatus.setText("Não consegui identificar a origem da plataforma. Tente abrir a plataforma novamente.");
+            } else if (value != null && value.startsWith("\\"error:")) {
+                pageStatus.setText("Falha ao abrir o Baú: " + value);
+            } else if ("\\"router\\"".equals(value) || "\\"navigate\\"".equals(value)) {
+                pageStatus.setText("Solicitação enviada. Aguardando a página do Baú...");
             } else {
-                pageStatus.setText("A página não expôs o roteador do Baú. Sessão mantida; nenhum domínio externo foi aberto.");
+                pageStatus.setText("Não foi possível iniciar a navegação para o Baú.");
             }
         });
     }
 
-    // Chamado pela lua flutuante. Se a Activity não estiver ativa, reabre a plataforma
-    // e só depois navega para o baú na mesma origem.
     public static void openTreasureFromFloating(Context context) {
         MainActivity active = activeActivity.get();
         if (active == null || active.webView == null) {
