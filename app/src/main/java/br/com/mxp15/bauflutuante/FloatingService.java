@@ -199,7 +199,7 @@ public class FloatingService extends Service {
         total.setTextSize(16);
         total.setGravity(Gravity.CENTER);
         total.setPadding(0, dp(12), 0, dp(18));
-        total.setText("Entre na área de convites da plataforma para visualizar seus baús e metas.\n\nToque em ABRIR BAÚ para abrir a página de convites.");
+        total.setText("Toque em ABRIR BAÚ para abrir diretamente o Treasure Box da plataforma e consultar seus baús e metas.");
         box.addView(total);
 
         Button openChest = new Button(this);
