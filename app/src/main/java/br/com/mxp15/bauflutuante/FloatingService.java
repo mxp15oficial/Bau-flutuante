@@ -1,5 +1,8 @@
 package br.com.mxp15.bauflutuante;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Intent;
 import android.graphics.Color;
@@ -16,6 +19,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public class FloatingService extends Service {
+    private static final String CHANNEL_ID = "bau_flutuante";
     private WindowManager wm;
     private View moon;
     private View trash;
@@ -29,8 +33,35 @@ public class FloatingService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        createNotification();
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         showMoon();
+    }
+
+    private void createNotification() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                    CHANNEL_ID, "Baú Flutuante", NotificationManager.IMPORTANCE_LOW);
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            manager.createNotificationChannel(channel);
+        }
+        Notification notification;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            notification = new Notification.Builder(this, CHANNEL_ID)
+                    .setContentTitle("Baú Flutuante")
+                    .setContentText("A lua flutuante está ativa")
+                    .setSmallIcon(android.R.drawable.ic_menu_view)
+                    .setOngoing(true)
+                    .build();
+        } else {
+            notification = new Notification.Builder(this)
+                    .setContentTitle("Baú Flutuante")
+                    .setContentText("A lua flutuante está ativa")
+                    .setSmallIcon(android.R.drawable.ic_menu_view)
+                    .setOngoing(true)
+                    .build();
+        }
+        startForeground(1, notification);
     }
 
     private WindowManager.LayoutParams params(int width, int height, int gravity) {
@@ -106,7 +137,7 @@ public class FloatingService extends Service {
         t.setBackground(shape(0xFFA71928, dp(20)));
         trash = t;
         WindowManager.LayoutParams p = params(dp(110), dp(75), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        p.bottomMargin = dp(25);
+        p.y = dp(25);
         wm.addView(trash, p);
     }
 
