@@ -181,12 +181,14 @@ floating.setOnClickListener(v -> {
             "window.__bauStatusReader=true;" +
             "var scan=function(){" +
             "var t=(document.body&&document.body.innerText)||'';" +
-            "var re=/V[aá]lido\\s*\\d+\\s*pessoa(?:\\(s\\)|s)?(?:\\s*\\(\\s*\\d+\\s*\\))?/i;" +
+            "var re=/V[aá]lido\\s*(\\d+)\\s*pessoa(?:\\(s\\)|s)?\\s*(?:\\(\\s*(\\d+)\\s*\\))?/i;" +
             "var m=t.match(re);" +
             "if(m){" +
             "var i=t.indexOf(m[0]);" +
-            "var s=t.substring(Math.max(0,i-100),Math.min(t.length,i+180)).replace(/\\s+/g,' ').trim();" +
-            "if(window.BauBridge)window.BauBridge.status('Validação exibida pela plataforma: '+s);" +
+            "var s=m[1]+' válida(s)';" +
+            "if(m[2]!==undefined)s+=' | '+m[2]+' indicada(s) no total';" +
+            "s+=' | '+t.substring(Math.max(0,i-60),Math.min(t.length,i+140)).replace(/\\s+/g,' ').trim();" +
+            "if(window.BauBridge)window.BauBridge.status('Status real dos baús: '+s);" +
             "}" +
             "};" +
             "scan();" +
