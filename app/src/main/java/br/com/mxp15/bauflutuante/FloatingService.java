@@ -114,12 +114,11 @@ public class FloatingService extends Service {
                     wm.updateViewLayout(moon, moonParams);
                     return true;
                 case MotionEvent.ACTION_UP:
+                    boolean droppedInTrash = moved && isOverTrash(event.getRawX(), event.getRawY());
                     hideTrash();
-                    if (moved) {
-                        if (isOverTrash(event.getRawX(), event.getRawY())) {
-                            removeMoon();
-                        }
-                    } else {
+                    if (droppedInTrash) {
+                        removeMoon();
+                    } else if (!moved) {
                         showPanel();
                     }
                     return true;
