@@ -169,11 +169,11 @@ public class MainActivity extends Activity {
             "})();";
         webView.evaluateJavascript(js, value -> {
             if (pageStatus == null) return;
-            if ("\\"no-origin\\"".equals(value)) {
+            if ("\"no-origin\"".equals(value)) {
                 pageStatus.setText("Não consegui identificar a origem da plataforma. Tente abrir a plataforma novamente.");
-            } else if (value != null && value.startsWith("\\"error:")) {
+            } else if (value != null && value.startsWith("\"error:")) {
                 pageStatus.setText("Falha ao abrir o Baú: " + value);
-            } else if ("\\"router\\"".equals(value) || "\\"navigate\\"".equals(value)) {
+            } else if ("\"router\"".equals(value) || "\"navigate\"".equals(value)) {
                 pageStatus.setText("Solicitação enviada. Aguardando a página do Baú...");
             } else {
                 pageStatus.setText("Não foi possível iniciar a navegação para o Baú.");
