@@ -32,10 +32,7 @@ public class MainActivity extends Activity {
     private static final String PLATFORM =
         "https://bet5996b.com/?ai=11&ic=FMB8H2RPRGCY4&ch=15&ph=9bs";
 
-    private static final String TREASURE =
-        "https://fq2n98d0l.com/treasurebox?activityId=11";
-
-    @Override
+@Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         activeActivity = new WeakReference<>(this);
@@ -47,15 +44,7 @@ public class MainActivity extends Activity {
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setBackgroundColor(0xFF171717);
 
-        Button platform = new Button(this);
-        platform.setText("ABRIR PLATAFORMA");
-        layout.addView(platform);
-
-        Button treasure = new Button(this);
-        treasure.setText("ENTRAR NO TREASURE BOX");
-        layout.addView(treasure);
-
-        Button floating = new Button(this);
+Button floating = new Button(this);
         floating.setText("ATIVAR LUA FLUTUANTE");
         layout.addView(floating);
 
@@ -94,8 +83,7 @@ public class MainActivity extends Activity {
                     return;
                 }
                 if (isTreasurePage(url)) {
-                    pageStatus.setText("Treasure Box carregado. Procurando o botão real de abertura...");
-                    tryClickRealChestButton(view);
+                    pageStatus.setText("Baú aberto na plataforma. Verifique os cartões e metas disponíveis.");
                 } else {
                     pageStatus.setText("Página carregada.");
                 }
@@ -126,10 +114,7 @@ public class MainActivity extends Activity {
         layout.addView(webView);
         setContentView(layout);
 
-        platform.setOnClickListener(v -> webView.loadUrl(PLATFORM));
-        treasure.setOnClickListener(v -> openTreasureInCurrentOrigin());
-
-        floating.setOnClickListener(v -> {
+floating.setOnClickListener(v -> {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
                 && !Settings.canDrawOverlays(this)) {
                 Intent permission = new Intent(
@@ -150,42 +135,42 @@ public class MainActivity extends Activity {
     // e sem recriar o WebView. Assim cookies, localStorage e sessão permanecem intactos.
     private void openTreasureInCurrentOrigin() {
         if (webView == null) return;
-        pageStatus.setText("Injetando o Baú oficial na sessão atual...");
+        pageStatus.setText("Abrindo o Baú na sessão atual...");
         String js =
             "(function(){" +
             "try{" +
             "if(!location.origin||location.origin==='null')return 'no-origin';" +
-            "var q={activityId:'11',ai:'11',ic:'FMB8H2RPRGCY4',ch:'15',ph:'9bs'};" +
             "var app=document.querySelector('#app');" +
             "var router=null;" +
             "if(app&&app.__vue_app__&&app.__vue_app__.config&&app.__vue_app__.config.globalProperties)router=app.__vue_app__.config.globalProperties.$router;" +
             "if(!router&&app&&app.__vueParentComponent&&app.__vueParentComponent.appContext)router=app.__vueParentComponent.appContext.config.globalProperties.$router;" +
             "if(router&&typeof router.push==='function'){" +
-            "router.push({path:'/treasurebox',query:q});" +
+            "var id=(new URLSearchParams(location.search)).get('ai')||(new URLSearchParams(location.search)).get('activityId')||'11';" +
+            "var target='/treasurebox?activityId='+encodeURIComponent(id);" +
+            "var moved=false;" +
+            "router.push({path:'/treasurebox',query:{activityId:id}}).then(function(){moved=true;}).catch(function(){location.assign(target);});" +
+            "setTimeout(function(){if(!moved&&!/\\/treasurebox(?:\\/|$)/i.test(location.pathname))location.assign(target);},1800);" +
             "return 'router';" +
             "}" +
-            "var target=new URL('/treasurebox',location.origin);Object.keys(q).forEach(function(k){target.searchParams.set(k,q[k]);});" +
-            "history.pushState({bauTreasure:true},'',target.pathname+target.search);" +
-            "window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));" +
-            "return 'spa';" +
+            "var id=(new URLSearchParams(location.search)).get('ai')||(new URLSearchParams(location.search)).get('activityId')||'11';" +
+            "location.assign('/treasurebox?activityId='+encodeURIComponent(id));" +
+            "return 'navigate';" +
             "}catch(e){return 'error:'+String(e&&e.message||e);}" +
             "})();";
         webView.evaluateJavascript(js, value -> {
             if (pageStatus == null) return;
             if ("\"no-origin\"".equals(value)) {
-                pageStatus.setText("Origem autenticada não identificada. A página foi mantida.");
+                pageStatus.setText("Não consegui identificar a origem da plataforma. Tente abrir a plataforma novamente.");
             } else if (value != null && value.startsWith("\"error:")) {
-                pageStatus.setText("A injeção não foi concluída: " + value);
-            } else if ("\"router\"".equals(value) || "\"spa\"".equals(value)) {
-                pageStatus.setText("Código injetado. Aguardando a interface oficial do Baú...");
+                pageStatus.setText("Falha ao abrir o Baú: " + value);
+            } else if ("\"router\"".equals(value) || "\"navigate\"".equals(value)) {
+                pageStatus.setText("Solicitação enviada. Aguardando a página do Baú...");
             } else {
-                pageStatus.setText("A página não expôs o roteador do Baú. Sessão mantida; nenhum domínio externo foi aberto.");
+                pageStatus.setText("Não foi possível iniciar a navegação para o Baú.");
             }
         });
     }
 
-    // Chamado pela lua flutuante. Se a Activity não estiver ativa, reabre a plataforma
-    // e só depois navega para o baú na mesma origem.
     public static void openTreasureFromFloating(Context context) {
         MainActivity active = activeActivity.get();
         if (active == null || active.webView == null) {
@@ -203,46 +188,11 @@ public class MainActivity extends Activity {
             Uri uri = Uri.parse(url);
             String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase();
             // ai=11 também existe na URL inicial de indicação da plataforma.
-            // Portanto, somente a rota explícita identifica a tela oficial do Treasure Box.
+            // A rota /treasurebox foi identificada no roteamento da interface original.
             return path.equals("/treasurebox") || path.startsWith("/treasurebox/");
         } catch (Exception e) {
             return false;
         }
-    }
-
-    // Aguarda a interface estabilizar e identifica apenas a ação oficial de resgate.
-    // O resgate é manual e a plataforma valida todos os requisitos da promoção.
-    private void tryClickRealChestButton(WebView view) {
-        String js =
-            "(function(){" +
-            "if(window.__bauChestObserverStarted)return;" +
-            "window.__bauChestObserverStarted=true;" +
-            "var attempt=0;" +
-            "function norm(s){return (s||'').toString().toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/\\s+/g,' ').trim();}" +
-            "function visible(e){if(!e)return false;var r=e.getBoundingClientRect();var st=getComputedStyle(e);return r.width>2&&r.height>2&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth&&st.display!=='none'&&st.visibility!=='hidden';}" +
-            "function scan(){" +
-            "attempt++;" +
-            "var body=norm(document.body?document.body.innerText:'');" +
-            "var loading=/carregando|loading|por favor aguarde|please wait/.test(body);" +
-            "if(document.readyState!=='complete'||loading){" +
-            "if(attempt<120){setTimeout(scan,500);return;}" +
-            "window.BauBridge.status('A plataforma continua carregando. Aguarde e tente novamente.');return;" +
-            "}" +
-            "var els=document.querySelectorAll('button,[role=button],input[type=button],input[type=submit],a,[onclick],[tabindex]');" +
-            "for(var i=0;i<els.length;i++){" +
-            "var e=els[i];if(!visible(e)||e.disabled||e.getAttribute('aria-disabled')==='true')continue;" +
-            "var label=norm((e.innerText||e.value||e.getAttribute('aria-label')||e.title||''));" +
-            "if(/^(resgatar|resgatar agora|receber recompensa|abrir bau|abrir bau agora|abrir chest|open chest|open treasure chest)$/.test(label)){" +
-            "try{e.scrollIntoView({behavior:'smooth',block:'center'});}catch(x){}" +
-            "window.BauBridge.status('Ação oficial encontrada: '+(e.innerText||e.value||e.title||'resgate')+'. Toque nela para solicitar; a plataforma confirmará sua elegibilidade.');return;" +
-            "}" +
-            "}" +
-            "if(attempt<120){setTimeout(scan,500);}else{" +
-            "window.BauBridge.status('Página carregada, mas nenhuma ação oficial de resgate está disponível ou visível. Confira as metas e a seção de baús; nenhum cartão foi acionado automaticamente.');}" +
-            "}" +
-            "scan();" +
-            "})();";
-        view.evaluateJavascript(js, null);
     }
 
     private class ChestBridge {
