@@ -145,12 +145,10 @@ public class MainActivity extends Activity {
             String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
             String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase();
             String query = uri.getQuery() == null ? "" : uri.getQuery().toLowerCase();
-            boolean knownPlatform =
-                host.equals("fq2n98d0l.com") ||
-                host.equals("bet5996.org") ||
-                host.equals("bet5996a.com");
+            // Domínios podem alternar; identificar pelo caminho ou parâmetros da atividade.
             return path.contains("treasurebox") ||
-                (knownPlatform && (query.contains("ai=11") || query.contains("activityid=11")));
+                query.contains("activityid=11") ||
+                query.contains("ai=11");
         } catch (Exception e) {
             return false;
         }
