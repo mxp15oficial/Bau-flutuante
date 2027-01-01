@@ -32,10 +32,7 @@ public class MainActivity extends Activity {
     private static final String PLATFORM =
         "https://bet5996b.com/?ai=11&ic=FMB8H2RPRGCY4&ch=15&ph=9bs";
 
-    private static final String TREASURE =
-        "https://fq2n98d0l.com/treasurebox?activityId=11";
-
-    @Override
+@Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         activeActivity = new WeakReference<>(this);
@@ -47,15 +44,7 @@ public class MainActivity extends Activity {
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setBackgroundColor(0xFF171717);
 
-        Button platform = new Button(this);
-        platform.setText("ABRIR PLATAFORMA");
-        layout.addView(platform);
-
-        Button treasure = new Button(this);
-        treasure.setText("ENTRAR NO TREASURE BOX");
-        layout.addView(treasure);
-
-        Button floating = new Button(this);
+Button floating = new Button(this);
         floating.setText("ATIVAR LUA FLUTUANTE");
         layout.addView(floating);
 
@@ -126,10 +115,7 @@ public class MainActivity extends Activity {
         layout.addView(webView);
         setContentView(layout);
 
-        platform.setOnClickListener(v -> webView.loadUrl(PLATFORM));
-        treasure.setOnClickListener(v -> openTreasureInCurrentOrigin());
-
-        floating.setOnClickListener(v -> {
+floating.setOnClickListener(v -> {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
                 && !Settings.canDrawOverlays(this)) {
                 Intent permission = new Intent(
