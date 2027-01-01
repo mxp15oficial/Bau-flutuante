@@ -83,7 +83,8 @@ Button floating = new Button(this);
                     return;
                 }
                 if (isTreasurePage(url)) {
-                    pageStatus.setText("Baú aberto na plataforma. Verifique os cartões e metas disponíveis.");
+                    pageStatus.setText("Treasure Box carregado. Lendo a validação informada pela plataforma...");
+                    installTreasureStatusReader();
                 } else {
                     pageStatus.setText("Página carregada.");
                 }
@@ -158,13 +159,42 @@ floating.setOnClickListener(v -> {
             } else if (value != null && value.contains("error:")) {
                 pageStatus.setText("Falha na injeção para abrir o Baú: " + value);
             } else if (value != null && value.contains("already-there")) {
-                pageStatus.setText("Você já está na página do Treasure Box.");
+                pageStatus.setText("Você já está na página do Treasure Box. Lendo os dados...");
+                installTreasureStatusReader();
             } else if (value != null && value.contains("navigating")) {
-                pageStatus.setText("Código injetado. Carregando o Treasure Box na sessão atual...");
+                pageStatus.setText("Rota solicitada. Lendo a validação real quando a tela atualizar...");
+                installTreasureStatusReader();
             } else {
                 pageStatus.setText("A plataforma não confirmou a navegação para o Treasure Box.");
             }
         });
+    }
+
+    // Lê somente o texto que a própria plataforma já apresenta na tela.
+    // Não altera contadores, não desbloqueia cartões e não solicita recompensas.
+    private void installTreasureStatusReader() {
+        if (webView == null) return;
+        String js =
+            "(function(){" +
+            "try{" +
+            "if(window.__bauStatusReader)return 'active';" +
+            "window.__bauStatusReader=true;" +
+            "var scan=function(){" +
+            "var t=(document.body&&document.body.innerText)||'';" +
+            "var re=/V[aá]lido\\s*\\d+\\s*pessoa(?:\\(s\\)|s)?(?:\\s*\\(\\s*\\d+\\s*\\))?/i;" +
+            "var m=t.match(re);" +
+            "if(m){" +
+            "var i=t.indexOf(m[0]);" +
+            "var s=t.substring(Math.max(0,i-100),Math.min(t.length,i+180)).replace(/\\s+/g,' ').trim();" +
+            "if(window.BauBridge)window.BauBridge.status('Validação exibida pela plataforma: '+s);" +
+            "}" +
+            "};" +
+            "scan();" +
+            "window.__bauStatusTimer=setInterval(scan,1500);" +
+            "return 'active';" +
+            "}catch(e){return 'error:'+String(e&&e.message||e);}" +
+            "})();";
+        webView.evaluateJavascript(js, null);
     }
 
     public static void openTreasureFromFloating(Context context) {
