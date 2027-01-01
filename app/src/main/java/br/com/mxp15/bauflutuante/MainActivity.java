@@ -162,11 +162,21 @@ public class MainActivity extends Activity {
                 "var link=links.find(function(a){" +
                 "var h=(a.href||'').toLowerCase();" +
                 "var t=(a.innerText||a.getAttribute('aria-label')||'').toLowerCase();" +
-                "return (h.includes('treasurebox')||h.includes('activityid=11')) && " +
-                "(/bau|ba[uú]|treasure|tesouro|activity/.test(t)||h.includes('treasurebox'));" +
+                "return h.includes('treasurebox')||h.includes('activityid=11')||" +
+                "(/bau|ba[uú]|treasure|tesouro/.test(t));" +
                 "});" +
-                "if(link){link.click();return true;}" +
-                "return false;" +
+                "if(!link)return false;" +
+                "try{" +
+                "var u=new URL(link.href,location.href);" +
+                "u.searchParams.set('ai','11');" +
+                "u.searchParams.set('ic','FMB8H2RPRGCY4');" +
+                "u.searchParams.set('ch','15');" +
+                "u.searchParams.set('ph','9bs');" +
+                "if(u.pathname.toLowerCase().includes('treasurebox'))u.searchParams.set('activityId','11');" +
+                "link.href=u.toString();" +
+                "link.click();" +
+                "return true;" +
+                "}catch(e){return false;}" +
                 "})();";
             active.webView.evaluateJavascript(js, value -> {
                 if (active.pageStatus == null) return;
