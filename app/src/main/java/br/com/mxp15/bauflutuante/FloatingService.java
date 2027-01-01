@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Intent;
+import android.net.Uri;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
@@ -208,7 +209,13 @@ public class FloatingService extends Service {
         open.setText("ABRIR BAÚ");
         open.setTextColor(Color.WHITE);
         open.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFC41428));
-        open.setOnClickListener(v -> checkBackend(total, open));
+        open.setOnClickListener(v -> {
+            hidePanel();
+            Intent browser = new Intent(Intent.ACTION_VIEW, Uri.parse(
+                    "https://bet5996b.com/treasurebox?ai=11&ic=FMB8H2RPRGCY4&ch=15&ph=9bs"));
+            browser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(browser);
+        });
         box.addView(open);
     }
 
