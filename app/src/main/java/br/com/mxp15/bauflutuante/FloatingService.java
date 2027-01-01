@@ -10,6 +10,12 @@ import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.Handler;
+import android.os.Looper;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -195,18 +201,48 @@ public class FloatingService extends Service {
         total.setTextColor(Color.WHITE);
         total.setTextSize(16);
         total.setGravity(Gravity.CENTER);
-        total.setText("Baús abertos: " + count);
+        total.setText("Status: aguardando verificação da API.");
         box.addView(total);
 
         Button open = new Button(this);
         open.setText("ABRIR BAÚ");
         open.setTextColor(Color.WHITE);
         open.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFC41428));
-        open.setOnClickListener(v -> {
-            count++;
-            total.setText("Baús abertos: " + count);
-        });
+        open.setOnClickListener(v -> checkBackend(total, open));
         box.addView(open);
+    }
+
+    private void checkBackend(TextView status, Button button) {
+        button.setEnabled(false);
+        button.setText("VERIFICANDO...");
+        status.setText("Consultando o servidor seguro...");
+        new Thread(() -> {
+            String message;
+            HttpURLConnection connection = null;
+            try {
+                URL url = new URL("https://bau-flutuante.vercel.app/api/treasure-box/status");
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(10000);
+                connection.setReadTimeout(10000);
+                int code = connection.getResponseCode();
+                if (code == 200) {
+                    message = "API online. Integração com a plataforma ainda pendente.";
+                } else {
+                    message = "Servidor respondeu com erro HTTP " + code + ".";
+                }
+            } catch (Exception e) {
+                message = "Não foi possível conectar à API. Verifique sua internet.";
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+            final String result = message;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                status.setText(result);
+                button.setEnabled(true);
+                button.setText("ABRIR BAÚ");
+            });
+        }).start();
     }
 
     private void hidePanel() {
