@@ -143,19 +143,43 @@ public class MainActivity extends Activity {
         }
     }
 
-    // Reutiliza a WebView autenticada que já está aberta; não cria outra sessão.
+    // Abre o baú somente pelo link oficial disponibilizado dentro da sessão autenticada.
+    // Não navega diretamente para outro domínio, pois isso pode perder o login/SSO.
     public static void openTreasureFromFloating(Context context) {
         MainActivity active = activeActivity.get();
-        if (active != null && active.webView != null) {
-            active.runOnUiThread(() -> active.webView.evaluateJavascript(
-                "window.location.assign('" + TREASURE + "')", null));
+        if (active == null || active.webView == null) {
+            android.widget.Toast.makeText(context,
+                "Abra a plataforma e entre na sua conta antes de abrir o baú.",
+                android.widget.Toast.LENGTH_LONG).show();
             return;
         }
-        Intent intent = new Intent(context, MainActivity.class);
-        intent.putExtra("open_treasure", true);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
-            | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        context.startActivity(intent);
+        active.runOnUiThread(() -> {
+            if (active.webView == null) return;
+            active.pageStatus.setText("Procurando o acesso oficial ao baú dentro da sua sessão...");
+            String js =
+                "(function(){" +
+                "var links=Array.from(document.querySelectorAll('a[href]'));" +
+                "var link=links.find(function(a){" +
+                "var h=(a.href||'').toLowerCase();" +
+                "var t=(a.innerText||a.getAttribute('aria-label')||'').toLowerCase();" +
+                "return (h.includes('treasurebox')||h.includes('activityid=11')) && " +
+                "(/bau|ba[uú]|treasure|tesouro|activity/.test(t)||h.includes('treasurebox'));" +
+                "});" +
+                "if(link){link.click();return 'opened';}" +
+                "return 'missing';" +
+                "})();";
+            active.webView.evaluateJavascript(js, value -> {
+                if (active.pageStatus == null) return;
+                if ("\\"opened\\"".equals(value)) {
+                    active.pageStatus.setText("Abrindo o baú pelo acesso oficial da plataforma, mantendo a sessão.");
+                } else {
+                    active.pageStatus.setText("Não encontrei o link oficial do baú nesta página. Sua conta foi mantida; não abri outro domínio para evitar deslogar você.");
+                    android.widget.Toast.makeText(active,
+                        "Não encontrei o acesso oficial ao baú na página atual. Você continua conectado.",
+                        android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
+        });
     }
 
     private boolean isTreasurePage(String url) {
