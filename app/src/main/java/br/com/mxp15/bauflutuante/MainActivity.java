@@ -77,7 +77,7 @@ Button floating = new Button(this);
             @Override
             public void onPageFinished(WebView view, String url) {
                 CookieManager.getInstance().flush();
-                if (pendingTreasureOpen && !isTreasurePage(url)) {
+                if (pendingTreasureOpen) {
                     pendingTreasureOpen = false;
                     openTreasureInCurrentOrigin();
                     return;
@@ -142,11 +142,12 @@ floating.setOnClickListener(v -> {
             "try{" +
             "if(!location.origin||location.origin==='null')return 'no-origin';" +
             "var params=new URLSearchParams(location.search);" +
-            "var id=params.get('ai')||params.get('activityId')||'11';" +
+            "var id=params.get('activityId')||params.get('ai')||'11';" +
             "var target=new URL('/treasurebox',location.origin);" +
             "target.searchParams.set('activityId',id);" +
             "if(location.pathname.toLowerCase()==='/treasurebox'&&params.get('activityId')===id)return 'already-there';" +
-            "location.href=target.href;" +
+            "history.pushState({}," + "''," + "target.pathname+target.search);" +
+            "window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));" +
             "return 'navigating';" +
             "}catch(e){return 'error:'+String(e&&e.message||e);}" +
             "})();";
@@ -175,7 +176,16 @@ floating.setOnClickListener(v -> {
             context.startActivity(intent);
             return;
         }
-        active.runOnUiThread(() -> active.openTreasureInCurrentOrigin());
+        active.runOnUiThread(() -> {
+            String currentUrl = active.webView.getUrl();
+            if (currentUrl == null || currentUrl.equals("about:blank")
+                || active.webView.getProgress() < 100) {
+                active.pendingTreasureOpen = true;
+                active.pageStatus.setText("Aguardando a plataforma terminar de carregar para abrir o Treasure Box...");
+            } else {
+                active.openTreasureInCurrentOrigin();
+            }
+        });
     }
 
     private boolean isTreasurePage(String url) {
