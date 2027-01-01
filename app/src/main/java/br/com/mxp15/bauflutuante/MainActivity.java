@@ -9,6 +9,7 @@ import android.provider.Settings;
 import android.graphics.Color;
 import android.view.Gravity;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -27,7 +28,6 @@ public class MainActivity extends Activity {
     private static final String PLATFORM =
         "https://bet5996b.com/?ai=11&ic=FMB8H2RPRGCY4&ch=15&ph=9bs";
 
-    // Endereço exato da página Treasure Box fornecido pelo usuário.
     private static final String TREASURE =
         "https://fq2n98d0l.com/treasurebox?activityId=11";
 
@@ -72,6 +72,7 @@ public class MainActivity extends Activity {
         webView.getSettings().setDomStorageEnabled(true);
         webView.getSettings().setDatabaseEnabled(true);
         webView.getSettings().setSupportMultipleWindows(false);
+        webView.addJavascriptInterface(new ChestBridge(), "BauBridge");
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -82,7 +83,12 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 CookieManager.getInstance().flush();
-                pageStatus.setText("Página carregada.");
+                if (isTreasurePage(url)) {
+                    pageStatus.setText("Treasure Box carregado. Procurando o botão real de abertura...");
+                    tryClickRealChestButton(view);
+                } else {
+                    pageStatus.setText("Página carregada.");
+                }
             }
 
             @Override
@@ -130,6 +136,58 @@ public class MainActivity extends Activity {
             webView.loadUrl(TREASURE);
         } else {
             webView.loadUrl(PLATFORM);
+        }
+    }
+
+    private boolean isTreasurePage(String url) {
+        try {
+            Uri uri = Uri.parse(url);
+            return "fq2n98d0l.com".equalsIgnoreCase(uri.getHost())
+                && uri.getPath() != null && uri.getPath().contains("treasurebox");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    // Tenta acionar somente um controle visível de abertura dentro de um cartão de baú.
+    // A plataforma continua responsável por validar metas, elegibilidade e recompensa.
+    private void tryClickRealChestButton(WebView view) {
+        String js =
+            "(function(){" +
+            "if(window.__bauChestAutoStarted)return;" +
+            "window.__bauChestAutoStarted=true;" +
+            "var attempt=0;" +
+            "function scan(){" +
+            "attempt++;" +
+            "var els=document.querySelectorAll('button,[role=button],input[type=button],input[type=submit],a');" +
+            "for(var i=0;i<els.length;i++){" +
+            "var e=els[i];" +
+            "if(!e||e.disabled||e.getAttribute('aria-disabled')==='true')continue;" +
+            "var r=e.getBoundingClientRect();" +
+            "if(r.width<2||r.height<2||r.bottom<0||r.right<0||r.top>innerHeight||r.left>innerWidth)continue;" +
+            "var label=(e.innerText||e.value||e.getAttribute('aria-label')||e.title||'').trim().toLowerCase();" +
+            "label=label.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');" +
+            "var explicit=/^(abrir bau|abrir bau agora|abrir chest|open chest|open treasure chest)$/.test(label);" +
+            "var generic=/^(abrir|open)$/.test(label);" +
+            "var p=e;var context='';for(var k=0;k<5&&p;k++,p=p.parentElement){context+=' '+(p.innerText||'');}" +
+            "context=context.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');" +
+            "if(explicit||(generic&&/(bau|chest|tesouro|treasure)/.test(context))){" +
+            "e.click();window.BauBridge.status('Comando de abertura acionado. A plataforma está validando o baú.');return;" +
+            "}" +
+            "}" +
+            "if(attempt<30){setTimeout(scan,500);}else{window.BauBridge.status('Não encontrei um botão de abertura identificável. Nenhum outro botão foi acionado.');}" +
+            "}" +
+            "scan();" +
+            "})();";
+        view.evaluateJavascript(js, null);
+    }
+
+    private class ChestBridge {
+        @JavascriptInterface
+        public void status(String message) {
+            runOnUiThread(() -> {
+                if (pageStatus != null) pageStatus.setText(message);
+            });
         }
     }
 
