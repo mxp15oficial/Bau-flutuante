@@ -83,7 +83,7 @@ Button floating = new Button(this);
                     return;
                 }
                 if (isTreasurePage(url)) {
-                    pageStatus.setText("Treasure Box carregado. Lendo a validação informada pela plataforma...");
+                    pageStatus.setText("Treasure Box carregado.");
                     installTreasureStatusReader();
                 } else {
                     pageStatus.setText("Página carregada.");
@@ -162,7 +162,7 @@ floating.setOnClickListener(v -> {
                 pageStatus.setText("Você já está na página do Treasure Box. Lendo os dados...");
                 installTreasureStatusReader();
             } else if (value != null && value.contains("navigating")) {
-                pageStatus.setText("Rota solicitada. Lendo a validação real quando a tela atualizar...");
+                pageStatus.setText("Rota do Treasure Box solicitada.");
                 installTreasureStatusReader();
             } else {
                 pageStatus.setText("A plataforma não confirmou a navegação para o Treasure Box.");
@@ -170,8 +170,8 @@ floating.setOnClickListener(v -> {
         });
     }
 
-    // Lê somente o texto que a própria plataforma já apresenta na tela.
-    // Não altera contadores, não desbloqueia cartões e não solicita recompensas.
+    // Leitura silenciosa do estado exibido pela plataforma.
+    // Não altera o DOM, não remove cadeados e não solicita recompensas.
     private void installTreasureStatusReader() {
         if (webView == null) return;
         String js =
@@ -179,22 +179,22 @@ floating.setOnClickListener(v -> {
             "try{" +
             "if(window.__bauStatusReader)return 'active';" +
             "window.__bauStatusReader=true;" +
+            "var last='';" +
             "var scan=function(){" +
             "var t=(document.body&&document.body.innerText)||'';" +
-            "var re=/V[aá]lido\\s*(\\d+)\\s*pessoa(?:\\(s\\)|s)?\\s*(?:\\(\\s*(\\d+)\\s*\\))?/i;" +
-            "var m=t.match(re);" +
-            "if(m){" +
-            "var i=t.indexOf(m[0]);" +
-            "var s=m[1]+' válida(s)';" +
-            "if(m[2]!==undefined)s+=' | '+m[2]+' indicada(s) no total';" +
-            "s+=' | '+t.substring(Math.max(0,i-60),Math.min(t.length,i+140)).replace(/\\s+/g,' ').trim();" +
-            "if(window.BauBridge)window.BauBridge.status('Status real dos baús: '+s);" +
-            "}" +
+            "var validMatch=t.match(/V[aá]lido\\s*(\\d+)\\s*pessoa(?:\\(s\\)|s)?/i);" +
+            "var directMatch=t.match(/Meus\\s+subordinados\\s+diretos\\s*(\\d+)\\s*pessoa(?:\\(s\\)|s)?/i);" +
+            "var validos=validMatch?parseInt(validMatch[1],10):null;" +
+            "var indicados=directMatch?parseInt(directMatch[1],10):null;" +
+            "var estado={indicados:indicados,validos:validos,temDadosValidacao:validMatch!==null,bausVisiveis:!!document.querySelector('[class*=treasure],[class*=chest]')};" +
+            "var signature=JSON.stringify(estado)+'|'+(validMatch?validMatch[0]:'');" +
+            "if(signature!==last){last=signature;console.log('[BAU-FLUTUANTE] Estado lido da página:',estado);}" +
             "};" +
             "scan();" +
-            "window.__bauStatusTimer=setInterval(scan,1500);" +
+            "window.__bauStatusObserver=new MutationObserver(scan);" +
+            "if(document.body)window.__bauStatusObserver.observe(document.body,{childList:true,subtree:true,characterData:true});" +
             "return 'active';" +
-            "}catch(e){return 'error:'+String(e&&e.message||e);}" +
+            "}catch(e){console.log('[BAU-FLUTUANTE] Falha na leitura:',e);return 'error';}" +
             "})();";
         webView.evaluateJavascript(js, null);
     }
