@@ -201,13 +201,10 @@ public class MainActivity extends Activity {
     private boolean isTreasurePage(String url) {
         try {
             Uri uri = Uri.parse(url);
-            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
             String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase();
-            String query = uri.getQuery() == null ? "" : uri.getQuery().toLowerCase();
-            // Domínios podem alternar; identificar pelo caminho ou parâmetros da atividade.
-            return path.contains("treasurebox") ||
-                query.contains("activityid=11") ||
-                query.contains("ai=11");
+            // ai=11 também existe na URL inicial de indicação da plataforma.
+            // Portanto, somente a rota explícita identifica a tela oficial do Treasure Box.
+            return path.equals("/treasurebox") || path.startsWith("/treasurebox/");
         } catch (Exception e) {
             return false;
         }
