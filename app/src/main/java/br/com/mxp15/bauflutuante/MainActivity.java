@@ -165,12 +165,12 @@ public class MainActivity extends Activity {
                 "return (h.includes('treasurebox')||h.includes('activityid=11')) && " +
                 "(/bau|ba[uú]|treasure|tesouro|activity/.test(t)||h.includes('treasurebox'));" +
                 "});" +
-                "if(link){link.click();return 'opened';}" +
-                "return 'missing';" +
+                "if(link){link.click();return true;}" +
+                "return false;" +
                 "})();";
             active.webView.evaluateJavascript(js, value -> {
                 if (active.pageStatus == null) return;
-                if ("\\"opened\\"".equals(value)) {
+                if ("true".equals(value)) {
                     active.pageStatus.setText("Abrindo o baú pelo acesso oficial da plataforma, mantendo a sessão.");
                 } else {
                     active.pageStatus.setText("Não encontrei o link oficial do baú nesta página. Sua conta foi mantida; não abri outro domínio para evitar deslogar você.");
