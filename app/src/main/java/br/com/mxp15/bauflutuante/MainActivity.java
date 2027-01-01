@@ -83,8 +83,7 @@ Button floating = new Button(this);
                     return;
                 }
                 if (isTreasurePage(url)) {
-                    pageStatus.setText("Baú carregado. Verificando os cartões disponíveis...");
-                    tryClickRealChestButton(view);
+                    pageStatus.setText("Baú aberto na plataforma. Verifique os cartões e metas disponíveis.");
                 } else {
                     pageStatus.setText("Página carregada.");
                 }
@@ -146,10 +145,15 @@ floating.setOnClickListener(v -> {
             "if(app&&app.__vue_app__&&app.__vue_app__.config&&app.__vue_app__.config.globalProperties)router=app.__vue_app__.config.globalProperties.$router;" +
             "if(!router&&app&&app.__vueParentComponent&&app.__vueParentComponent.appContext)router=app.__vueParentComponent.appContext.config.globalProperties.$router;" +
             "if(router&&typeof router.push==='function'){" +
-            "router.push({path:'/treasurebox',query:{activityId:'11'}});" +
+            "var id=(new URLSearchParams(location.search)).get('ai')||(new URLSearchParams(location.search)).get('activityId')||'11';" +
+            "var target='/treasurebox?activityId='+encodeURIComponent(id);" +
+            "var moved=false;" +
+            "router.push({path:'/treasurebox',query:{activityId:id}}).then(function(){moved=true;}).catch(function(){location.assign(target);});" +
+            "setTimeout(function(){if(!moved&&!/\\/treasurebox(?:\\/|$)/i.test(location.pathname))location.assign(target);},1800);" +
             "return 'router';" +
             "}" +
-            "location.assign('/treasurebox?activityId=11');" +
+            "var id=(new URLSearchParams(location.search)).get('ai')||(new URLSearchParams(location.search)).get('activityId')||'11';" +
+            "location.assign('/treasurebox?activityId='+encodeURIComponent(id));" +
             "return 'navigate';" +
             "}catch(e){return 'error:'+String(e&&e.message||e);}" +
             "})();";
@@ -189,41 +193,6 @@ floating.setOnClickListener(v -> {
         } catch (Exception e) {
             return false;
         }
-    }
-
-    // Aguarda a interface estabilizar e identifica apenas a ação oficial de resgate.
-    // O resgate é manual e a plataforma valida todos os requisitos da promoção.
-    private void tryClickRealChestButton(WebView view) {
-        String js =
-            "(function(){" +
-            "if(window.__bauChestObserverStarted)return;" +
-            "window.__bauChestObserverStarted=true;" +
-            "var attempt=0;" +
-            "function norm(s){return (s||'').toString().toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/\\s+/g,' ').trim();}" +
-            "function visible(e){if(!e)return false;var r=e.getBoundingClientRect();var st=getComputedStyle(e);return r.width>2&&r.height>2&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth&&st.display!=='none'&&st.visibility!=='hidden';}" +
-            "function scan(){" +
-            "attempt++;" +
-            "var body=norm(document.body?document.body.innerText:'');" +
-            "var loading=/carregando|loading|por favor aguarde|please wait/.test(body);" +
-            "if(document.readyState!=='complete'||loading){" +
-            "if(attempt<120){setTimeout(scan,500);return;}" +
-            "window.BauBridge.status('A plataforma continua carregando. Aguarde e tente novamente.');return;" +
-            "}" +
-            "var els=document.querySelectorAll('button,[role=button],input[type=button],input[type=submit],a,[onclick],[tabindex]');" +
-            "for(var i=0;i<els.length;i++){" +
-            "var e=els[i];if(!visible(e)||e.disabled||e.getAttribute('aria-disabled')==='true')continue;" +
-            "var label=norm((e.innerText||e.value||e.getAttribute('aria-label')||e.title||''));" +
-            "if(/^(resgatar|resgatar agora|receber recompensa|abrir bau|abrir bau agora|abrir chest|open chest|open treasure chest)$/.test(label)){" +
-            "try{e.scrollIntoView({behavior:'smooth',block:'center'});}catch(x){}" +
-            "window.BauBridge.status('Ação oficial encontrada: '+(e.innerText||e.value||e.title||'resgate')+'. Toque nela para solicitar; a plataforma confirmará sua elegibilidade.');return;" +
-            "}" +
-            "}" +
-            "if(attempt<120){setTimeout(scan,500);}else{" +
-            "window.BauBridge.status('Página carregada, mas nenhuma ação oficial de resgate está disponível ou visível. Confira as metas e a seção de baús; nenhum cartão foi acionado automaticamente.');}" +
-            "}" +
-            "scan();" +
-            "})();";
-        view.evaluateJavascript(js, null);
     }
 
     private class ChestBridge {
