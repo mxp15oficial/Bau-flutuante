@@ -1,6 +1,8 @@
 package br.com.mxp15.bauflutuante;
 
 import android.app.Activity;
+import android.content.Context;
+import java.lang.ref.WeakReference;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -23,6 +25,7 @@ public class MainActivity extends Activity {
 
     private static final int OVERLAY_REQUEST = 501;
     private WebView webView;
+    private static WeakReference<MainActivity> activeActivity = new WeakReference<>(null);
     private TextView pageStatus;
 
     private static final String PLATFORM =
@@ -34,6 +37,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        activeActivity = new WeakReference<>(this);
 
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
@@ -139,6 +143,21 @@ public class MainActivity extends Activity {
         }
     }
 
+    // Reutiliza a WebView autenticada que já está aberta; não cria outra sessão.
+    public static void openTreasureFromFloating(Context context) {
+        MainActivity active = activeActivity.get();
+        if (active != null && active.webView != null) {
+            active.runOnUiThread(() -> active.webView.evaluateJavascript(
+                "window.location.assign('" + TREASURE + "')", null));
+            return;
+        }
+        Intent intent = new Intent(context, MainActivity.class);
+        intent.putExtra("open_treasure", true);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
+            | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        context.startActivity(intent);
+    }
+
     private boolean isTreasurePage(String url) {
         try {
             Uri uri = Uri.parse(url);
@@ -242,6 +261,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (activeActivity.get() == this) activeActivity.clear();
         if (webView != null) {
             webView.stopLoading();
             webView.destroy();
