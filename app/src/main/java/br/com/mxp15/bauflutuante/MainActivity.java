@@ -27,10 +27,9 @@ public class MainActivity extends Activity {
     private static final String PLATFORM =
         "https://bet5996b.com/?ai=11&ic=FMB8H2RPRGCY4&ch=15&ph=9bs";
 
-    // Link de convite informado pelo usuário; não usa mais o domínio aleatório
-    // vw2v10z0v.com, que não fazia parte das capturas da plataforma.
+    // Endereço exato da página Treasure Box fornecido pelo usuário.
     private static final String TREASURE =
-        "https://bet5996.org/?ai=11&ic=FMB8H2RPRGCY4&ch=15&ph=9bs";
+        "https://fq2n98d0l.com/treasurebox?activityId=11";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
