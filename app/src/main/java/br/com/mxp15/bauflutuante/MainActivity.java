@@ -142,40 +142,56 @@ public class MainActivity extends Activity {
     private boolean isTreasurePage(String url) {
         try {
             Uri uri = Uri.parse(url);
-            return "fq2n98d0l.com".equalsIgnoreCase(uri.getHost())
-                && uri.getPath() != null && uri.getPath().contains("treasurebox");
+            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
+            String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase();
+            String query = uri.getQuery() == null ? "" : uri.getQuery().toLowerCase();
+            boolean knownPlatform =
+                host.equals("fq2n98d0l.com") ||
+                host.equals("bet5996.org") ||
+                host.equals("bet5996a.com");
+            return path.contains("treasurebox") ||
+                (knownPlatform && (query.contains("ai=11") || query.contains("activityid=11")));
         } catch (Exception e) {
             return false;
         }
     }
 
-    // Tenta acionar somente um controle visível de abertura dentro de um cartão de baú.
-    // A plataforma continua responsável por validar metas, elegibilidade e recompensa.
+    // Procura o botão explícito ou o cartão interativo da primeira meta.
+    // O site valida elegibilidade e recompensa; o app não altera metas nem saldo.
     private void tryClickRealChestButton(WebView view) {
         String js =
             "(function(){" +
             "if(window.__bauChestAutoStarted)return;" +
             "window.__bauChestAutoStarted=true;" +
             "var attempt=0;" +
+            "function norm(s){return (s||'').toString().toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/\\s+/g,' ').trim();}" +
+            "function visible(e){if(!e)return false;var r=e.getBoundingClientRect();var st=getComputedStyle(e);return r.width>2&&r.height>2&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth&&st.display!=='none'&&st.visibility!=='hidden';}" +
             "function scan(){" +
             "attempt++;" +
-            "var els=document.querySelectorAll('button,[role=button],input[type=button],input[type=submit],a');" +
+            "var els=document.querySelectorAll('button,[role=button],input[type=button],input[type=submit],a,[onclick],[tabindex],img');" +
             "for(var i=0;i<els.length;i++){" +
-            "var e=els[i];" +
-            "if(!e||e.disabled||e.getAttribute('aria-disabled')==='true')continue;" +
-            "var r=e.getBoundingClientRect();" +
-            "if(r.width<2||r.height<2||r.bottom<0||r.right<0||r.top>innerHeight||r.left>innerWidth)continue;" +
-            "var label=(e.innerText||e.value||e.getAttribute('aria-label')||e.title||'').trim().toLowerCase();" +
-            "label=label.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');" +
-            "var explicit=/^(abrir bau|abrir bau agora|abrir chest|open chest|open treasure chest)$/.test(label);" +
-            "var generic=/^(abrir|open)$/.test(label);" +
-            "var p=e;var context='';for(var k=0;k<5&&p;k++,p=p.parentElement){context+=' '+(p.innerText||'');}" +
-            "context=context.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');" +
-            "if(explicit||(generic&&/(bau|chest|tesouro|treasure)/.test(context))){" +
-            "e.click();window.BauBridge.status('Comando de abertura acionado. A plataforma está validando o baú.');return;" +
+            "var e=els[i];if(!visible(e)||e.disabled||e.getAttribute('aria-disabled')==='true')continue;" +
+            "var label=norm((e.innerText||e.value||e.getAttribute('aria-label')||e.title||'')+' '+(e.alt||''));" +
+            "if(/^(abrir bau|abrir bau agora|abrir chest|open chest|open treasure chest)$/.test(label)){" +
+            "e.click();window.BauBridge.status('Botão ABRIR BAÚ encontrado. A plataforma está validando a abertura.');return;}" +
             "}" +
+            "var all=document.querySelectorAll('a,button,[role=button],[onclick],[tabindex],img,div,span');" +
+            "for(var j=0;j<all.length;j++){" +
+            "var n=all[j];if(!visible(n))continue;" +
+            "var own=norm((n.innerText||'')+' '+(n.alt||'')+' '+(n.title||''));" +
+            "if(!/(1 pessoa|1 pessoas|1 person)/.test(own))continue;" +
+            "var p=n,chosen=null,ctx='';" +
+            "for(var k=0;k<5&&p;k++,p=p.parentElement){" +
+            "ctx+=' '+(p.innerText||'');" +
+            "var st=p.getAttribute('style')||'';" +
+            "if(p.matches('a,button,[role=button],[onclick],[tabindex]')||/cursor\\s*:\\s*pointer/i.test(st)){chosen=p;break;}" +
             "}" +
-            "if(attempt<30){setTimeout(scan,500);}else{window.BauBridge.status('Não encontrei um botão de abertura identificável. Nenhum outro botão foi acionado.');}" +
+            "var context=norm(ctx);" +
+            "if(chosen&&/(53[,.]70|r\\$|bau|chest|tesouro|treasure)/.test(context)&&visible(chosen)){" +
+            "chosen.click();window.BauBridge.status('Cartão interativo da meta de 1 pessoa acionado. A plataforma está validando a meta.');return;}" +
+            "}" +
+            "if(attempt<60){setTimeout(scan,500);}else{" +
+            "window.BauBridge.status('A página abriu, mas não expôs um botão nem um cartão clicável identificável para o baú. Nenhum controle aleatório foi acionado.');}" +
             "}" +
             "scan();" +
             "})();";
