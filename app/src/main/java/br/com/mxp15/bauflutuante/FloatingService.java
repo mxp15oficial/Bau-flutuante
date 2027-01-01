@@ -92,8 +92,9 @@ public class FloatingService extends Service {
         moon = view;
 
         moonParams = params(dp(65), dp(65), Gravity.TOP | Gravity.START);
-        moonParams.x = dp(25);
-        moonParams.y = dp(180);
+        // Mantém a lua no canto superior direito para não cobrir a grelha de baús.
+        moonParams.x = Math.max(dp(8), getResources().getDisplayMetrics().widthPixels - dp(73));
+        moonParams.y = dp(72);
         wm.addView(moon, moonParams);
 
         moon.setOnTouchListener((v, event) -> {
