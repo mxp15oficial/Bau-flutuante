@@ -177,7 +177,7 @@ public class MainActivity extends Activity {
             "for(var j=0;j<all.length;j++){" +
             "var n=all[j];if(!visible(n))continue;" +
             "var own=norm((n.innerText||'')+' '+(n.alt||'')+' '+(n.title||''));" +
-            "if(!/(1 pessoa|1 pessoas|1 person)/.test(own))continue;" +
+            "if(!/(\\d+\\s*pessoa(?:s)?|\\d+\\s*person(?:s)?)/.test(own))continue;" +
             "var p=n,chosen=null,ctx='';" +
             "for(var k=0;k<5&&p;k++,p=p.parentElement){" +
             "ctx+=' '+(p.innerText||'');" +
