@@ -5,7 +5,6 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Intent;
-import android.net.Uri;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
@@ -13,8 +12,6 @@ import android.os.Build;
 import android.os.IBinder;
 import android.os.Handler;
 import android.os.Looper;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import android.view.Gravity;
@@ -32,7 +29,6 @@ public class FloatingService extends Service {
     private View trash;
     private View panel;
     private WindowManager.LayoutParams moonParams;
-    private int count = 0;
     private float downX, downY;
     private int startX, startY;
     private boolean moved = false;
@@ -202,21 +198,8 @@ public class FloatingService extends Service {
         total.setTextColor(Color.WHITE);
         total.setTextSize(16);
         total.setGravity(Gravity.CENTER);
-        total.setText("Status: aguardando verificação da API.");
+        total.setText("A abertura automática do baú está desativada.");
         box.addView(total);
-
-        Button open = new Button(this);
-        open.setText("ABRIR BAÚ");
-        open.setTextColor(Color.WHITE);
-        open.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFC41428));
-        open.setOnClickListener(v -> {
-            hidePanel();
-            Intent browser = new Intent(Intent.ACTION_VIEW, Uri.parse(
-                    "https://bet5996b.com/promocao/treasurebox?ai=11&ic=FMB8H2RPRGCY4&ch=15&ph=9bs"));
-            browser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(browser);
-        });
-        box.addView(open);
     }
 
     private void checkBackend(TextView status, Button button) {
