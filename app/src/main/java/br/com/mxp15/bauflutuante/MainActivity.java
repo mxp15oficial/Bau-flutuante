@@ -154,42 +154,35 @@ public class MainActivity extends Activity {
         }
     }
 
-    // Procura o botão explícito ou o cartão interativo da primeira meta.
-    // O site valida elegibilidade e recompensa; o app não altera metas nem saldo.
+    // Aguarda a interface estabilizar e identifica apenas a ação oficial de resgate.
+    // O resgate é manual e a plataforma valida todos os requisitos da promoção.
     private void tryClickRealChestButton(WebView view) {
         String js =
             "(function(){" +
-            "if(window.__bauChestAutoStarted)return;" +
-            "window.__bauChestAutoStarted=true;" +
+            "if(window.__bauChestObserverStarted)return;" +
+            "window.__bauChestObserverStarted=true;" +
             "var attempt=0;" +
             "function norm(s){return (s||'').toString().toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/\\s+/g,' ').trim();}" +
             "function visible(e){if(!e)return false;var r=e.getBoundingClientRect();var st=getComputedStyle(e);return r.width>2&&r.height>2&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth&&st.display!=='none'&&st.visibility!=='hidden';}" +
             "function scan(){" +
             "attempt++;" +
-            "var els=document.querySelectorAll('button,[role=button],input[type=button],input[type=submit],a,[onclick],[tabindex],img');" +
+            "var body=norm(document.body?document.body.innerText:'');" +
+            "var loading=/carregando|loading|por favor aguarde|please wait/.test(body);" +
+            "if(document.readyState!=='complete'||loading){" +
+            "if(attempt<120){setTimeout(scan,500);return;}" +
+            "window.BauBridge.status('A plataforma continua carregando. Aguarde e tente novamente.');return;" +
+            "}" +
+            "var els=document.querySelectorAll('button,[role=button],input[type=button],input[type=submit],a,[onclick],[tabindex]');" +
             "for(var i=0;i<els.length;i++){" +
             "var e=els[i];if(!visible(e)||e.disabled||e.getAttribute('aria-disabled')==='true')continue;" +
-            "var label=norm((e.innerText||e.value||e.getAttribute('aria-label')||e.title||'')+' '+(e.alt||''));" +
-            "if(/^(abrir bau|abrir bau agora|abrir chest|open chest|open treasure chest)$/.test(label)){" +
-            "e.click();window.BauBridge.status('Botão ABRIR BAÚ encontrado. A plataforma está validando a abertura.');return;}" +
+            "var label=norm((e.innerText||e.value||e.getAttribute('aria-label')||e.title||''));" +
+            "if(/^(resgatar|resgatar agora|receber recompensa|abrir bau|abrir bau agora|abrir chest|open chest|open treasure chest)$/.test(label)){" +
+            "try{e.scrollIntoView({behavior:'smooth',block:'center'});}catch(x){}" +
+            "window.BauBridge.status('Ação oficial encontrada: '+(e.innerText||e.value||e.title||'resgate')+'. Toque nela para solicitar; a plataforma confirmará sua elegibilidade.');return;" +
             "}" +
-            "var all=document.querySelectorAll('a,button,[role=button],[onclick],[tabindex],img,div,span');" +
-            "for(var j=0;j<all.length;j++){" +
-            "var n=all[j];if(!visible(n))continue;" +
-            "var own=norm((n.innerText||'')+' '+(n.alt||'')+' '+(n.title||''));" +
-            "if(!/(\\d+\\s*pessoa(?:s)?|\\d+\\s*person(?:s)?)/.test(own))continue;" +
-            "var p=n,chosen=null,ctx='';" +
-            "for(var k=0;k<5&&p;k++,p=p.parentElement){" +
-            "ctx+=' '+(p.innerText||'');" +
-            "var st=p.getAttribute('style')||'';" +
-            "if(p.matches('a,button,[role=button],[onclick],[tabindex]')||/cursor\\s*:\\s*pointer/i.test(st)){chosen=p;break;}" +
             "}" +
-            "var context=norm(ctx);" +
-            "if(chosen&&/(53[,.]70|r\\$|bau|chest|tesouro|treasure)/.test(context)&&visible(chosen)){" +
-            "chosen.click();window.BauBridge.status('Cartão interativo da meta de 1 pessoa acionado. A plataforma está validando a meta.');return;}" +
-            "}" +
-            "if(attempt<60){setTimeout(scan,500);}else{" +
-            "window.BauBridge.status('A página abriu, mas não expôs um botão nem um cartão clicável identificável para o baú. Nenhum controle aleatório foi acionado.');}" +
+            "if(attempt<120){setTimeout(scan,500);}else{" +
+            "window.BauBridge.status('Página carregada, mas nenhuma ação oficial de resgate está disponível ou visível. Confira as metas e a seção de baús; nenhum cartão foi acionado automaticamente.');}" +
             "}" +
             "scan();" +
             "})();";
