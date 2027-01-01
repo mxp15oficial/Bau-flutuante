@@ -198,8 +198,14 @@ public class FloatingService extends Service {
         total.setTextColor(Color.WHITE);
         total.setTextSize(16);
         total.setGravity(Gravity.CENTER);
-        total.setText("A abertura automática do baú está desativada.");
+        total.setPadding(0, dp(12), 0, dp(18));
+        total.setText("Toque em ABRIR BAÚ para consultar a API.");
         box.addView(total);
+
+        Button openChest = new Button(this);
+        openChest.setText("ABRIR BAÚ");
+        openChest.setOnClickListener(v -> checkBackend(total, openChest));
+        box.addView(openChest);
     }
 
     private void checkBackend(TextView status, Button button) {
