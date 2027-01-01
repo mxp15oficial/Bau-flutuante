@@ -27,6 +27,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private static WeakReference<MainActivity> activeActivity = new WeakReference<>(null);
     private TextView pageStatus;
+    private boolean pendingTreasureOpen = false;
 
     private static final String PLATFORM =
         "https://bet5996b.com/?ai=11&ic=FMB8H2RPRGCY4&ch=15&ph=9bs";
@@ -87,6 +88,11 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 CookieManager.getInstance().flush();
+                if (pendingTreasureOpen && !isTreasurePage(url)) {
+                    pendingTreasureOpen = false;
+                    openTreasureInCurrentOrigin();
+                    return;
+                }
                 if (isTreasurePage(url)) {
                     pageStatus.setText("Treasure Box carregado. Procurando o botão real de abertura...");
                     tryClickRealChestButton(view);
@@ -121,7 +127,7 @@ public class MainActivity extends Activity {
         setContentView(layout);
 
         platform.setOnClickListener(v -> webView.loadUrl(PLATFORM));
-        treasure.setOnClickListener(v -> webView.loadUrl(TREASURE));
+        treasure.setOnClickListener(v -> openTreasureInCurrentOrigin());
 
         floating.setOnClickListener(v -> {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
@@ -136,60 +142,41 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (getIntent().getBooleanExtra("open_treasure", false)) {
-            webView.loadUrl(TREASURE);
-        } else {
-            webView.loadUrl(PLATFORM);
-        }
+        pendingTreasureOpen = getIntent().getBooleanExtra("open_treasure", false);
+        webView.loadUrl(PLATFORM);
     }
 
-    // Abre o baú somente pelo link oficial disponibilizado dentro da sessão autenticada.
-    // Não navega diretamente para outro domínio, pois isso pode perder o login/SSO.
+    // Navega para a rota oficial no MESMO host que já está autenticado.
+    // A rota relativa mantém cookies e armazenamento da origem atual; não troca para domínio externo.
+    private void openTreasureInCurrentOrigin() {
+        if (webView == null) return;
+        pageStatus.setText("Abrindo o baú oficial nesta mesma sessão...");
+        String js =
+            "(function(){" +
+            "if(!location.origin||location.origin==='null')return 'no-origin';" +
+            "var target=new URL('/treasurebox?activityId=11',location.origin);" +
+            "location.assign(target.toString());" +
+            "return 'navigating';" +
+            "})();";
+        webView.evaluateJavascript(js, value -> {
+            if (pageStatus != null && "\"no-origin\"".equals(value)) {
+                pageStatus.setText("Não foi possível identificar a origem autenticada. A página atual foi mantida.");
+            }
+        });
+    }
+
+    // Chamado pela lua flutuante. Se a Activity não estiver ativa, reabre a plataforma
+    // e só depois navega para o baú na mesma origem.
     public static void openTreasureFromFloating(Context context) {
         MainActivity active = activeActivity.get();
         if (active == null || active.webView == null) {
-            android.widget.Toast.makeText(context,
-                "Abra a plataforma e entre na sua conta antes de abrir o baú.",
-                android.widget.Toast.LENGTH_LONG).show();
+            Intent intent = new Intent(context, MainActivity.class);
+            intent.putExtra("open_treasure", true);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            context.startActivity(intent);
             return;
         }
-        active.runOnUiThread(() -> {
-            if (active.webView == null) return;
-            active.pageStatus.setText("Procurando o acesso oficial ao baú dentro da sua sessão...");
-            String js =
-                "(function(){" +
-                "var links=Array.from(document.querySelectorAll('a[href]'));" +
-                "var link=links.find(function(a){" +
-                "var h=(a.href||'').toLowerCase();" +
-                "var t=(a.innerText||a.getAttribute('aria-label')||'').toLowerCase();" +
-                "return h.includes('treasurebox')||h.includes('activityid=11')||" +
-                "(/bau|ba[uú]|treasure|tesouro/.test(t));" +
-                "});" +
-                "if(!link)return false;" +
-                "try{" +
-                "var u=new URL(link.href,location.href);" +
-                "u.searchParams.set('ai','11');" +
-                "u.searchParams.set('ic','FMB8H2RPRGCY4');" +
-                "u.searchParams.set('ch','15');" +
-                "u.searchParams.set('ph','9bs');" +
-                "if(u.pathname.toLowerCase().includes('treasurebox'))u.searchParams.set('activityId','11');" +
-                "link.href=u.toString();" +
-                "link.click();" +
-                "return true;" +
-                "}catch(e){return false;}" +
-                "})();";
-            active.webView.evaluateJavascript(js, value -> {
-                if (active.pageStatus == null) return;
-                if ("true".equals(value)) {
-                    active.pageStatus.setText("Abrindo o baú pelo acesso oficial da plataforma, mantendo a sessão.");
-                } else {
-                    active.pageStatus.setText("Não encontrei o link oficial do baú nesta página. Sua conta foi mantida; não abri outro domínio para evitar deslogar você.");
-                    android.widget.Toast.makeText(active,
-                        "Não encontrei o acesso oficial ao baú na página atual. Você continua conectado.",
-                        android.widget.Toast.LENGTH_LONG).show();
-                }
-            });
-        });
+        active.runOnUiThread(() -> active.openTreasureInCurrentOrigin());
     }
 
     private boolean isTreasurePage(String url) {
@@ -270,7 +257,11 @@ public class MainActivity extends Activity {
         setIntent(intent);
         if (intent != null && intent.getBooleanExtra("open_treasure", false)
             && webView != null) {
-            webView.loadUrl(TREASURE);
+            pendingTreasureOpen = true;
+            if (webView.getUrl() != null && !webView.getUrl().equals("about:blank")) {
+                pendingTreasureOpen = false;
+                openTreasureInCurrentOrigin();
+            }
         }
     }
 
