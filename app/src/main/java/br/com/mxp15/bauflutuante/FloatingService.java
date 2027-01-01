@@ -212,7 +212,7 @@ public class FloatingService extends Service {
         open.setOnClickListener(v -> {
             hidePanel();
             Intent browser = new Intent(Intent.ACTION_VIEW, Uri.parse(
-                    "https://bet5996b.com/treasurebox?ai=11&ic=FMB8H2RPRGCY4&ch=15&ph=9bs"));
+                    "https://bet5996b.com/promocao/treasurebox?ai=11&ic=FMB8H2RPRGCY4&ch=15&ph=9bs"));
             browser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(browser);
         });
