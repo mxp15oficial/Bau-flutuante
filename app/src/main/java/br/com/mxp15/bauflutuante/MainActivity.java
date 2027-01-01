@@ -94,8 +94,7 @@ public class MainActivity extends Activity {
                     return;
                 }
                 if (isTreasurePage(url)) {
-                    pageStatus.setText("Treasure Box carregado. Procurando o botão real de abertura...");
-                    tryClickRealChestButton(view);
+                    pageStatus.setText("Tela oficial do Baú aberta na sessão atual.");
                 } else {
                     pageStatus.setText("Página carregada.");
                 }
@@ -161,10 +160,10 @@ public class MainActivity extends Activity {
             "if(app&&app.__vue_app__&&app.__vue_app__.config&&app.__vue_app__.config.globalProperties)router=app.__vue_app__.config.globalProperties.$router;" +
             "if(!router&&app&&app.__vueParentComponent&&app.__vueParentComponent.appContext)router=app.__vueParentComponent.appContext.config.globalProperties.$router;" +
             "if(router&&typeof router.push==='function'){" +
-            "router.push({path:'/treasurebox',query:q});" +
+            "router.push('/promocao/treasurebox');" +
             "return 'router';" +
             "}" +
-            "var target=new URL('/treasurebox',location.origin);Object.keys(q).forEach(function(k){target.searchParams.set(k,q[k]);});" +
+            "var target=new URL('/promocao/treasurebox',location.origin);" +
             "history.pushState({bauTreasure:true},'',target.pathname+target.search);" +
             "window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));" +
             "return 'spa';" +
@@ -203,8 +202,8 @@ public class MainActivity extends Activity {
             Uri uri = Uri.parse(url);
             String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase();
             // ai=11 também existe na URL inicial de indicação da plataforma.
-            // Portanto, somente a rota explícita identifica a tela oficial do Treasure Box.
-            return path.equals("/treasurebox") || path.startsWith("/treasurebox/");
+            // Portanto, somente a rota oficial /promocao/treasurebox identifica a tela do Baú.
+            return path.equals("/promocao/treasurebox") || path.startsWith("/promocao/treasurebox/");
         } catch (Exception e) {
             return false;
         }
