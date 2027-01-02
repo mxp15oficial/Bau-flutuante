@@ -248,8 +248,8 @@ public class MainActivity extends Activity {
             "var t=(document.body&&document.body.innerText)||'';" +
             "var validMatch=t.match(/V[aá]lido\\s*(\\d+)\\s*pessoa(?:\\(s\\)|s)?/i);" +
             "var directMatch=t.match(/Meus\\s+subordinados\\s+diretos\\s*(\\d+)\\s*pessoa(?:\\(s\\)|s)?/i);" +
-            "var validosDom=validMatch?parseInt(validMatch[1],10):0;" +
-            "var indicadosDom=directMatch?parseInt(directMatch[1],10):0;" +
+            "var validosDom=validMatch?parseInt(validMatch[1],10):null;" +
+            "var indicadosDom=directMatch?parseInt(directMatch[1],10):null;" +
             "var rede=window.__bauUltimaRede||{};" +
             "var validosReais=(typeof rede.validos==='number')?rede.validos:validosDom;" +
             "var indicadosReais=(typeof rede.indicados==='number')?rede.indicados:indicadosDom;" +
@@ -312,15 +312,31 @@ public class MainActivity extends Activity {
 
                 JSONObject estado = root.optJSONObject("estado");
                 JSONObject loc = root.optJSONObject("loc");
-                int validos = estado != null ? estado.optInt("validos", 0) : 0;
-                int indicados = estado != null ? estado.optInt("indicados", 0) : 0;
+                boolean validosIdentificados = estado != null
+                    && estado.has("validos") && !estado.isNull("validos");
+                boolean indicadosIdentificados = estado != null
+                    && estado.has("indicados") && !estado.isNull("indicados");
+                int validos = validosIdentificados ? estado.optInt("validos") : -1;
+                int indicados = indicadosIdentificados ? estado.optInt("indicados") : -1;
                 int totalAlvos = loc != null ? loc.optInt("total", 0) : 0;
                 boolean alvoPronto = loc != null && loc.optBoolean("alvoPronto", false);
                 String resumo = loc != null ? loc.optString("resumoAlvo", "Alvo sem descrição") : "Alvo sem descrição";
 
+                if (!validosIdentificados) {
+                    pageStatus.setText("Não foi possível identificar a quantidade de pessoas válidas. "
+                        + "A página/API não apresentou esse dado; nenhum zero foi presumido. "
+                        + (indicadosIdentificados
+                            ? "Indicados detectados: " + indicados + "."
+                            : "Quantidade de indicados não identificada.")
+                        + " Atualize a página e tente novamente.");
+                    return;
+                }
+
                 if (validos < 1) {
-                    pageStatus.setText("Bloqueado no servidor/conta: Válido " + validos
-                        + " de " + indicados + " indicado(s). Sem validação real para abrir.");
+                    pageStatus.setText("Validação ainda não atingida: Válido 0"
+                        + (indicadosIdentificados ? " de " + indicados + " indicado(s)." :
+                            "; total de indicados não identificado.")
+                        + " O servidor/plataforma continua responsável por liberar o baú.");
                     return;
                 }
 
