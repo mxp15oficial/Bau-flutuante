@@ -250,7 +250,7 @@ public class MainActivity extends Activity {
             "}" +
             "window.__lerEstadoReal=function(){" +
             "var t=(document.body&&document.body.innerText)||'';" +
-            "var validMatch=t.match(/V[aá]lido\\s*(\\d+)\\s*pessoa(?:\\(s\\)|s)?/i);" +
+            "var validMatch=t.match(/V[aá]lido\\s*[:：-]?\\s*(\\d+)\\s*pessoa(?:\\(s\\)|s)?/i);" +
             "var directMatch=t.match(/Meus\\s+subordinados\\s+diretos\\s*[:：-]?\\s*(\\d+)\\s*pessoa(?:\\(s\\)|s)?/i);" +
             "var validosDom=validMatch?parseInt(validMatch[1],10):null;" +
             "var indicadosDom=directMatch?parseInt(directMatch[1],10):null;" +
