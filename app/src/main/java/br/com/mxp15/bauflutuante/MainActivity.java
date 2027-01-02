@@ -276,10 +276,43 @@ public class MainActivity extends Activity {
             while ((line = reader.readLine()) != null) {
                 source.append(line).append('\n');
             }
-            webView.evaluateJavascript(source.toString(), result -> resgateScriptLoaded = true);
+            webView.evaluateJavascript(source.toString(), result -> {
+                resgateScriptLoaded = result != null && !result.equals("null");
+                if (resgateScriptLoaded && isTreasurePage(webView.getUrl())) {
+                    inspectTreasureCandidates();
+                }
+            });
         } catch (Exception e) {
             android.util.Log.e("BAU-FLUTUANTE", "Falha ao carregar acionar-resgate-bau.js", e);
         }
+    }
+
+    private void inspectTreasureCandidates() {
+        if (webView == null || pageStatus == null || !resgateScriptLoaded) return;
+        webView.evaluateJavascript(
+            "(function(){try{return JSON.stringify(window.bauResgate.estado());}"
+                + "catch(e){return JSON.stringify({erro:String(e)});}})();",
+            raw -> {
+                if (isFinishing() || pageStatus == null) return;
+                try {
+                    Object decoded = new JSONTokener(raw).nextValue();
+                    JSONObject root = new JSONObject(String.valueOf(decoded));
+                    JSONObject busca = root.optJSONObject("busca");
+                    int total = busca != null ? busca.optInt("total", 0) : 0;
+                    int habilitados = busca != null ? busca.optInt("habilitados", 0) : 0;
+                    if (habilitados == 1) {
+                        pageStatus.setText("Treasure Box pronto · 1 baú identificado · toque nele.");
+                    } else if (habilitados > 1) {
+                        pageStatus.setText("Treasure Box pronto · " + habilitados
+                            + " opções · escolha manualmente.");
+                    } else {
+                        pageStatus.setText("Treasure Box aberto · escolha um baú na página.");
+                    }
+                } catch (Exception e) {
+                    pageStatus.setText("Treasure Box aberto · interação manual disponível.");
+                }
+            }
+        );
     }
 
     private void validarEPrepararAbertura(int tentativa) {
