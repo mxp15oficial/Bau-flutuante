@@ -212,6 +212,7 @@ public class MainActivity extends Activity {
             "if(window.__bauStatusReader)return 'active';" +
             "window.__bauStatusReader=true;" +
             "window.__bauUltimaRede=null;" +
+            "window.__bauUltimaRespostaResgate=null;" +
             "var last='';" +
             "var inspectResponse=function(url,status,body){" +
             "try{" +
@@ -223,7 +224,8 @@ public class MainActivity extends Activity {
             "var findNumber=function(root,keys){var found=null;var visit=function(node,depth){if(found!==null||depth>8||node===null||typeof node!=='object')return;Object.keys(node).some(function(k){var v=node[k];var norm=k.replace(/[^a-z0-9_]/gi,'').toLowerCase();if(keys.indexOf(norm)>=0&&typeof v==='number'&&isFinite(v)){found=v;return true;}if(v&&typeof v==='object')visit(v,depth+1);return found!==null;});};visit(root,0);return found;};" +
             "var vm=parsed?findNumber(parsed,validKeys):null;" +
             "var im=parsed?findNumber(parsed,inviteKeys):null;" +
-            "var info={url:String(url).split('?')[0],httpStatus:status,validos:vm,indicados:im,amostra:raw.slice(0,500)};" +
+            "var info={url:String(url).split('?')[0],httpStatus:status,validos:vm,indicados:im};" +
+            "if(/receiveReward/i.test(String(url))){window.__bauUltimaRespostaResgate={httpStatus:status};}" +
             "window.__bauUltimaRede=info;" +
             "var sig=JSON.stringify(info);" +
             "if(sig!==last){last=sig;console.log('[BAU-FLUTUANTE][REDE]',info);}" +
@@ -387,7 +389,7 @@ public class MainActivity extends Activity {
             pageStatus.setText("Enviando clique real e aguardando resposta da plataforma...");
         }
         webView.evaluateJavascript(
-            "JSON.stringify(window.bauResgate.acionar(true,'" + FILTRO_BAU + "'))",
+            "window.__bauUltimaRespostaResgate=null;JSON.stringify(window.bauResgate.acionar(true,'" + FILTRO_BAU + "'))",
             actionRaw -> {
                 try {
                     Object actionDecoded = new JSONTokener(actionRaw).nextValue();
@@ -412,20 +414,20 @@ public class MainActivity extends Activity {
                 new Handler(Looper.getMainLooper()).postDelayed(() -> {
                     if (webView == null || isFinishing() || pageStatus == null) return;
                     webView.evaluateJavascript(
-                        "JSON.stringify({estado:window.__lerEstadoReal?window.__lerEstadoReal():null,rede:window.__bauUltimaRede||null})",
+                        "JSON.stringify({estado:window.__lerEstadoReal?window.__lerEstadoReal():null,resgate:window.__bauUltimaRespostaResgate||null})",
                         postRaw -> {
                             try {
                                 Object decoded = new JSONTokener(postRaw).nextValue();
                                 JSONObject post = new JSONObject(String.valueOf(decoded));
-                                JSONObject rede = post.optJSONObject("rede");
-                                int statusHttp = rede != null ? rede.optInt("httpStatus", 0) : 0;
+                                JSONObject resgate = post.optJSONObject("resgate");
+                                int statusHttp = resgate != null ? resgate.optInt("httpStatus", 0) : 0;
                                 JSONObject est = post.optJSONObject("estado");
                                 Object validosDepois = est != null && est.has("validos")
                                     ? est.opt("validos") : "não identificado";
-                                pageStatus.setText("Tentativa enviada | HTTP: "
-                                    + (statusHttp > 0 ? statusHttp : "sem resposta nova")
+                                pageStatus.setText("Clique enviado | Resposta do endpoint de resgate: "
+                                    + (statusHttp > 0 ? "HTTP " + statusHttp : "não detectada")
                                     + " | Válidos: " + validosDepois
-                                    + ". Confira a mensagem exibida pela própria plataforma para saber se aprovou o prêmio.");
+                                    + ". HTTP 200, sozinho, não confirma aprovação nem crédito do prêmio.");
                             } catch (Exception e) {
                                 pageStatus.setText("Tentativa enviada. A aprovação do prêmio ainda depende da confirmação exibida pela plataforma.");
                             }
