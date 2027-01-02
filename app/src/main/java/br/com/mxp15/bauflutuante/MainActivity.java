@@ -157,38 +157,51 @@ public class MainActivity extends Activity {
 
     private void openTreasureInCurrentOrigin() {
         if (webView == null) return;
-        if (pageStatus != null) {
-            pageStatus.setText("Navegando para /treasurebox na sessão atual...");
-        }
-        String js =
-            "(function(){" +
-            "try{" +
-            "if(!location.origin||location.origin==='null')return 'no-origin';" +
-            "var params=new URLSearchParams(location.search);" +
-            "var id=params.get('activityId')||params.get('ai')||'11';" +
-            "var target=new URL('/treasurebox',location.origin);" +
-            "target.searchParams.set('activityId',id);" +
-            "if(location.pathname.toLowerCase()==='/treasurebox'&&params.get('activityId')===id){" +
-            "  return 'already-there';" +
-            "}" +
-            "history.pushState({},'',target.pathname+target.search);" +
-            "window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));" +
-            "return 'navigating';" +
-            "}catch(e){return 'error:'+String(e&&e.message||e);}" +
-            "})();";
-
-        webView.evaluateJavascript(js, value -> {
-            if (pageStatus == null) return;
-            if (value != null && value.contains("no-origin")) {
-                pageStatus.setText("Domínio inválido na sessão atual.");
-            } else if (value != null && value.contains("error:")) {
-                pageStatus.setText("Falha ao solicitar rota do baú: " + value);
-            } else {
-                installTreasureStatusReader();
-                ensureResgateBauScriptLoaded();
-                validarEPrepararAbertura(0);
+        try {
+            String currentUrl = webView.getUrl();
+            if (currentUrl == null || currentUrl.trim().isEmpty()) {
+                if (pageStatus != null) pageStatus.setText("Aguardando endereço da plataforma.");
+                return;
             }
-        });
+
+            Uri current = Uri.parse(currentUrl);
+            String scheme = current.getScheme();
+            String authority = current.getAuthority();
+            if (scheme == null || authority == null) {
+                if (pageStatus != null) pageStatus.setText("Não foi possível identificar o domínio da plataforma.");
+                return;
+            }
+
+            String activityId = current.getQueryParameter("activityId");
+            if (activityId == null || activityId.trim().isEmpty()) {
+                activityId = current.getQueryParameter("ai");
+            }
+            if (activityId == null || activityId.trim().isEmpty()) {
+                activityId = "11";
+            }
+
+            Uri target = current.buildUpon()
+                .clearQuery()
+                .clearFragment()
+                .encodedPath("/treasurebox")
+                .appendQueryParameter("activityId", activityId)
+                .build();
+
+            String targetUrl = scheme + "://" + authority + target.toString();
+            if (pageStatus != null) {
+                pageStatus.setText("Abrindo a rota real do baú: /treasurebox?activityId="
+                    + activityId);
+            }
+
+            // Navegação real no mesmo WebView: mantém os cookies e a sessão autenticada.
+            // Não altera elegibilidade nem solicita resgate automaticamente.
+            webView.loadUrl(targetUrl);
+        } catch (Exception e) {
+            if (pageStatus != null) {
+                pageStatus.setText("Falha ao abrir a página do baú: "
+                    + String.valueOf(e.getMessage()));
+            }
+        }
     }
 
     private void installTreasureStatusReader() {
