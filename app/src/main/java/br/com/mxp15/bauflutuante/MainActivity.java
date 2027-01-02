@@ -337,11 +337,10 @@ public class MainActivity extends Activity {
                 }
 
                 if (validos < 1) {
-                    pageStatus.setText("Validação ainda não atingida: Válido 0"
+                    pageStatus.setText("A plataforma informa Válido " + validos
                         + (indicadosIdentificados ? " de " + indicados + " indicado(s)." :
                             "; total de indicados não identificado.")
-                        + " O servidor/plataforma continua responsável por liberar o baú.");
-                    return;
+                        + " Não vou bloquear a tentativa no aplicativo: somente a resposta do servidor pode aprovar ou negar o prêmio.");
                 }
 
                 if (totalAlvos != 1 || !alvoPronto) {
@@ -377,6 +376,26 @@ public class MainActivity extends Activity {
         webView.evaluateJavascript(
             "JSON.stringify(window.bauResgate.acionar(true,'" + FILTRO_BAU + "'))",
             actionRaw -> {
+                try {
+                    Object actionDecoded = new JSONTokener(actionRaw).nextValue();
+                    JSONObject action = new JSONObject(String.valueOf(actionDecoded));
+                    if (!action.optBoolean("acionado", false)) {
+                        if (pageStatus != null) {
+                            pageStatus.setText("A plataforma não recebeu a tentativa: "
+                                + action.optString("motivo", "alvo não disponível") + ".");
+                        }
+                        return;
+                    }
+                    if (pageStatus != null) {
+                        pageStatus.setText("Tentativa enviada ao botão da plataforma. Aguardando decisão do servidor...");
+                    }
+                } catch (Exception e) {
+                    if (pageStatus != null) {
+                        pageStatus.setText("Não foi possível confirmar o envio ao botão da plataforma.");
+                    }
+                    return;
+                }
+
                 new Handler(Looper.getMainLooper()).postDelayed(() -> {
                     if (webView == null || isFinishing() || pageStatus == null) return;
                     webView.evaluateJavascript(
@@ -388,15 +407,17 @@ public class MainActivity extends Activity {
                                 JSONObject rede = post.optJSONObject("rede");
                                 int statusHttp = rede != null ? rede.optInt("httpStatus", 0) : 0;
                                 JSONObject est = post.optJSONObject("estado");
-                                int validosDepois = est != null ? est.optInt("validos", 0) : 0;
-                                pageStatus.setText("Clique enviado | HTTP: "
-                                    + (statusHttp > 0 ? statusHttp : "sem nova chamada")
-                                    + " | Válidos: " + validosDepois);
+                                Object validosDepois = est != null && est.has("validos")
+                                    ? est.opt("validos") : "não identificado";
+                                pageStatus.setText("Tentativa enviada | HTTP: "
+                                    + (statusHttp > 0 ? statusHttp : "sem resposta nova")
+                                    + " | Válidos: " + validosDepois
+                                    + ". Confira a mensagem exibida pela própria plataforma para saber se aprovou o prêmio.");
                             } catch (Exception e) {
-                                pageStatus.setText("Clique enviado. Verifique o retorno na tela/rede.");
+                                pageStatus.setText("Tentativa enviada. A aprovação do prêmio ainda depende da confirmação exibida pela plataforma.");
                             }
                         });
-                }, 1200);
+                }, 1500);
             });
     }
 
