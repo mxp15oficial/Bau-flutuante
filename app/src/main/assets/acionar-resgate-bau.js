@@ -1,4 +1,4 @@
-// app/src/main/assets/acionar-resgate-bau.js
+// acionar-resgate-bau.js
 (function () {
   var ultimoCandidatoBau = null;
 
