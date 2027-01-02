@@ -187,7 +187,7 @@ public class MainActivity extends Activity {
                 .appendQueryParameter("activityId", activityId)
                 .build();
 
-            String targetUrl = scheme + "://" + authority + target.toString();
+            String targetUrl = target.toString();
             if (pageStatus != null) {
                 pageStatus.setText("Abrindo a rota real do baú: /treasurebox?activityId="
                     + activityId);
