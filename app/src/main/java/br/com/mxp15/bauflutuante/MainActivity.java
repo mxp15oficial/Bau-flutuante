@@ -388,9 +388,56 @@ public class MainActivity extends Activity {
         if (pageStatus != null) {
             pageStatus.setText("Abrindo a página oficial do baú. Depois toque no baú desejado dentro da plataforma.");
         }
-        // Não dispara clique JavaScript sintético: a abertura/resgate deve partir
-        // do controle real da plataforma após o toque explícito do usuário.
+        // Não dispara clique JavaScript sintético nem solicita prêmio.
+        // O usuário realiza o toque no controle oficial e o servidor valida.
         openTreasureInCurrentOrigin();
+    }
+
+    public static void openTreasureFromFloating(Context context) {
+        MainActivity active = activeActivity.get();
+        if (active == null || active.webView == null) {
+            Intent intent = new Intent(context, MainActivity.class);
+            intent.putExtra("open_treasure", true);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            context.startActivity(intent);
+            return;
+        }
+        active.runOnUiThread(() -> {
+            String currentUrl = active.webView.getUrl();
+            if (currentUrl == null || currentUrl.equals("about:blank")
+                || active.webView.getProgress() < 100) {
+                active.pendingTreasureOpen = true;
+                if (active.pageStatus != null) {
+                    active.pageStatus.setText("Aguardando carregamento da plataforma...");
+                }
+            } else {
+                active.openTreasureInCurrentOrigin();
+            }
+        });
+    }
+
+    private boolean isTreasurePage(String url) {
+        try {
+            if (url == null) return false;
+            Uri uri = Uri.parse(url);
+            String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase();
+            return path.equals("/treasurebox") || path.startsWith("/treasurebox/");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private class ChestBridge {
+        @JavascriptInterface
+        public void status(String message) {
+            runOnUiThread(() -> {
+                if (pageStatus != null) pageStatus.setText(message);
+            });
+        }
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
     private void startFloatingService() {
