@@ -212,89 +212,42 @@ public class MainActivity extends Activity {
             "try{" +
             "if(window.__bauStatusReader)return 'active';" +
             "window.__bauStatusReader=true;" +
+            "var KEY='__bau_hist_v2';" +
+            "var history=[];try{history=JSON.parse(sessionStorage.getItem(KEY)||'[]');if(!Array.isArray(history))history=[];}catch(ignore){}" +
+            "window.__bauHistoricoRede=history;" +
             "window.__bauUltimaRede=null;" +
             "window.__bauUltimaRespostaResgate=null;" +
-            "var last='';" +
-            "var inspectResponse=function(url,status,body){" +
-            "try{" +
-            "if(!/treasure|chest|box|invite|subordinate|agent|popup|bonus|reward/i.test(String(url)))return;" +
-            "var raw=typeof body==='string'?body:JSON.stringify(body||{});" +
-            "var parsed=null;try{parsed=typeof body==='object'&&body!==null?body:JSON.parse(raw);}catch(ignore){}" +
-            "var validKeys=['validcount','validpeople','validusers','validnum','validsubordinatecount','validsubordinates','validmembercount','validmembers','validinvitecount','validinvitees','validagentcount','valid_count','valid_people','valid_users','valid_num','effectivecount','effectiveusers','validos'];" +
-            "var inviteKeys=['directsubordinatecount','directinvitecount','subordinatecount','invitecount','invitenum','subnum','indicados','direct_count','direct_count'];" +
-            "var findNumber=function(root,keys){var found=null;var visit=function(node,depth){if(found!==null||depth>8||node===null||typeof node!=='object')return;Object.keys(node).some(function(k){var v=node[k];var norm=k.replace(/[^a-z0-9_]/gi,'').toLowerCase();if(keys.indexOf(norm)>=0&&typeof v==='number'&&isFinite(v)){found=v;return true;}if(v&&typeof v==='object')visit(v,depth+1);return found!==null;});};visit(root,0);return found;};" +
-            "var vm=parsed?findNumber(parsed,validKeys):null;" +
-            "var im=parsed?findNumber(parsed,inviteKeys):null;" +
-            "var endpoint=String(url).split('?')[0];" +
+            "var safePath=function(raw){try{var u=new URL(String(raw||''),location.href);return u.origin+u.pathname;}catch(e){return String(raw||'').split('?')[0].slice(0,180);}};" +
+            "var relevant=function(raw){return /treasure|chest|box|invite|subordinate|agent|popup|bonus|reward/i.test(String(raw||''));};" +
+            "var publish=function(){try{sessionStorage.setItem(KEY,JSON.stringify(window.__bauHistoricoRede.slice(-20)));}catch(ignore){}" +
+            "var last=window.__bauHistoricoRede.slice(-8);" +
+            "if(window.BauBridge&&window.BauBridge.status&&last.length){var out=last.map(function(x,i){return (i+1)+') '+x.method+' '+x.url+' | '+x.stage+(x.httpStatus?' HTTP '+x.httpStatus:'')+(x.code!==null&&x.code!==undefined?' código='+x.code:'')+(x.message?' '+x.message:'');}).join(' || ');window.BauBridge.status('MONITOR DO BAÚ: '+out);}};" +
+            "var add=function(item){window.__bauHistoricoRede.push(item);if(window.__bauHistoricoRede.length>20)window.__bauHistoricoRede.shift();publish();};" +
+            "var parseResponse=function(body){var parsed=null;try{parsed=typeof body==='object'&&body!==null?body:JSON.parse(String(body||''));}catch(ignore){}" +
             "var code=parsed&&parsed.code!==undefined?parsed.code:(parsed&&parsed.errCode!==undefined?parsed.errCode:null);" +
             "var msg=parsed&&(parsed.message||parsed.msg||parsed.error||parsed.errMsg)||'';" +
-            "var success=parsed&&parsed.success!==undefined?parsed.success:null;" +
-            "var details='';if(code!==null)details+=' código='+String(code).slice(0,60);if(success!==null)details+=' success='+String(success);if(msg)details+=' mensagem='+String(msg).replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').slice(0,140);" +
-            "var info={url:endpoint,httpStatus:status,validos:vm,indicados:im,code:code,message:String(msg).slice(0,140)};" +
-            "window.__bauHistoricoRede=window.__bauHistoricoRede||[];" +
-            "window.__bauHistoricoRede.push(info);if(window.__bauHistoricoRede.length>8)window.__bauHistoricoRede.shift();" +
-            "if(/receiveReward/i.test(String(url))){window.__bauUltimaRespostaResgate=info;}" +
-            "var isReward=/receiveReward/i.test(String(url));" +
-            "var isTreasure=/treasureBox|treasurebox|chest|\\/box/i.test(String(url));" +
-            "if((isReward||isTreasure)&&window.BauBridge&&window.BauBridge.status){" +
-            "var hist=window.__bauHistoricoRede.slice(-5).map(function(x,i){return (i+1)+') '+x.url+' | HTTP '+x.httpStatus+(x.code!==null?' código='+x.code:'')+(x.message?' mensagem='+x.message:'');}).join(' || ');" +
-            "window.BauBridge.status('HISTÓRICO API DO BAÚ: '+hist);" +
-            "}" +
-            "window.__bauUltimaRede=info;" +
-            "var sig=JSON.stringify(info);" +
-            "if(sig!==last){last=sig;console.log('[BAU-FLUTUANTE][REDE]',info);}" +
-            "}catch(ignore){}" +
-            "};" +
+            "return {code:code,message:String(msg).replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').slice(0,120)};};" +
+            "var begin=function(method,url){if(!relevant(url))return null;var item={id:String(Date.now())+'_'+Math.random().toString(36).slice(2,7),method:String(method||'GET').toUpperCase().slice(0,12),url:safePath(url),stage:'ENVIADA',httpStatus:null,code:null,message:'',time:Date.now()};add(item);return item.id;};" +
+            "var finish=function(id,status,body,stage){if(!id)return;var info=parseResponse(body);var item=window.__bauHistoricoRede.find(function(x){return x.id===id;});if(!item)return;item.stage=stage||'RESPOSTA';item.httpStatus=status||0;item.code=info.code;item.message=info.message;window.__bauUltimaRede=item;if(/receivereward/i.test(item.url))window.__bauUltimaRespostaResgate=item;publish();};" +
             "if(!window.__bauFetchObserved&&window.fetch){" +
-            "window.__bauFetchObserved=true;" +
-            "var origFetch=window.fetch;" +
-            "window.fetch=function(){" +
-            "var args=arguments;" +
-            "return origFetch.apply(this,args).then(function(response){" +
-            "try{" +
-            "var req=args[0];" +
-            "var url=typeof req==='string'?req:(req&&req.url)||'';" +
-            "if(/treasure|chest|box|invite|subordinate|agent|popup|bonus|reward/i.test(url)){" +
-            "response.clone().text().then(function(body){inspectResponse(url,response.status,body);}).catch(function(){});" +
-            "}" +
-            "}catch(ignore){}" +
-            "return response;" +
-            "});" +
-            "};" +
-            "}" +
+            "window.__bauFetchObserved=true;var origFetch=window.fetch;" +
+            "window.fetch=function(input,init){var raw=typeof input==='string'?input:(input&&input.url)||'';var method=(init&&init.method)||(input&&input.method)||'GET';var id=begin(method,raw);var p=origFetch.apply(this,arguments);" +
+            "if(id){p.then(function(response){try{response.clone().text().then(function(body){finish(id,response.status,body,'RESPOSTA');}).catch(function(){finish(id,response.status,'','RESPOSTA (corpo indisponível)');});}catch(e){finish(id,response.status,'','RESPOSTA');}}).catch(function(err){finish(id,0,String(err&&err.message||err),'FALHA DE REDE');});}return p;};}" +
             "if(!window.__bauXhrObserved&&window.XMLHttpRequest){" +
-            "window.__bauXhrObserved=true;" +
-            "var origOpen=XMLHttpRequest.prototype.open;" +
-            "XMLHttpRequest.prototype.open=function(method,url){this.__bauUrl=url;return origOpen.apply(this,arguments);};" +
-            "var origSend=XMLHttpRequest.prototype.send;" +
-            "XMLHttpRequest.prototype.send=function(){" +
-            "this.addEventListener('load',function(){" +
-            "try{" +
-            "var body=(this.responseType===''||this.responseType==='text')?this.responseText:this.response;" +
-            "inspectResponse(this.__bauUrl||'',this.status,body);" +
-            "}catch(ignore){}" +
-            "});" +
-            "return origSend.apply(this,arguments);" +
-            "};" +
-            "}" +
-            "window.__lerEstadoReal=function(){" +
-            "var t=(document.body&&document.body.innerText)||'';" +
-            "var validMatch=t.match(/V[aá]lido\\s*[:：-]?\\s*(\\d+)\\s*pessoa(?:\\(s\\)|s)?/i);" +
-            "var directMatch=t.match(/Meus\\s+subordinados\\s+diretos\\s*[:：-]?\\s*(\\d+)\\s*pessoa(?:\\(s\\)|s)?/i);" +
-            "var validosDom=validMatch?parseInt(validMatch[1],10):null;" +
-            "var indicadosDom=directMatch?parseInt(directMatch[1],10):null;" +
-            "var rede=window.__bauUltimaRede||{};" +
-            "var validosReais=(typeof rede.validos==='number')?rede.validos:validosDom;" +
-            "var indicadosReais=(typeof rede.indicados==='number')?rede.indicados:indicadosDom;" +
-            "return {" +
-            "indicados:indicadosReais," +
-            "validos:validosReais," +
-            "temValidacaoVisivel:validMatch!==null," +
-            "httpStatus:rede.httpStatus||null," +
-            "endpoint:rede.url||null" +
-            "};" +
-            "};" +
-            "return 'active';" +
+            "window.__bauXhrObserved=true;var origOpen=XMLHttpRequest.prototype.open;var origSend=XMLHttpRequest.prototype.send;" +
+            "XMLHttpRequest.prototype.open=function(method,url){this.__bauMethod=method;this.__bauRawUrl=url;return origOpen.apply(this,arguments);};" +
+            "XMLHttpRequest.prototype.send=function(){var xhr=this;var id=begin(xhr.__bauMethod,xhr.__bauRawUrl);" +
+            "if(id){xhr.addEventListener('load',function(){var body='';try{body=(xhr.responseType===''||xhr.responseType==='text')?xhr.responseText:xhr.response;}catch(ignore){}finish(id,xhr.status,body,'RESPOSTA');});" +
+            "xhr.addEventListener('error',function(){finish(id,0,'Erro de rede','FALHA DE REDE');});" +
+            "xhr.addEventListener('timeout',function(){finish(id,0,'Tempo esgotado','TIMEOUT');});" +
+            "xhr.addEventListener('abort',function(){finish(id,0,'Requisição cancelada','CANCELADA');});}" +
+            "return origSend.apply(this,arguments);};}" +
+            "if(!window.__bauTrustedClickObserved){" +
+            "window.__bauTrustedClickObserved=true;document.addEventListener('click',function(ev){if(!ev||!ev.isTrusted)return;var el=ev.target;try{if(el&&el.nodeType===3)el=el.parentElement;var target=el&&el.closest?el.closest('button,a,[role=button],canvas,[class*=chest],[class*=box]'):el;if(!target)return;" +
+            "var desc=String(target.tagName||'element').toLowerCase();if(target.id)desc+='#'+String(target.id).slice(0,50);var txt=String(target.innerText||target.getAttribute&&target.getAttribute('aria-label')||'').replace(/\\s+/g,' ').trim().slice(0,70);if(txt)desc+=' \"'+txt+'\"';" +
+            "add({id:'click_'+Date.now(),method:'USER_TAP',url:safePath(location.href),stage:'TOQUE MANUAL DETECTADO: '+desc,httpStatus:null,code:null,message:'Nenhuma ação foi automatizada.',time:Date.now()});}catch(ignore){}},true);}" +
+            "window.__lerEstadoReal=function(){var t=(document.body&&document.body.innerText)||'';var validMatch=t.match(/V[aá]lido\\s*[:：-]?\\s*(\\d+)\\s*pessoa(?:\\(s\\)|s)?/i);var directMatch=t.match(/Meus\\s+subordinados\\s+diretos\\s*[:：-]?\\s*(\\d+)\\s*pessoa(?:\\(s\\)|s)?/i);return {indicados:directMatch?parseInt(directMatch[1],10):null,validos:validMatch?parseInt(validMatch[1],10):null,temValidacaoVisivel:validMatch!==null,ultimaRespostaResgate:window.__bauUltimaRespostaResgate||null,historico:window.__bauHistoricoRede.slice(-8)};};" +
+            "publish();return 'active';" +
             "}catch(e){return 'error:'+String(e&&e.message||e);}" +
             "})();";
         webView.evaluateJavascript(js, null);
