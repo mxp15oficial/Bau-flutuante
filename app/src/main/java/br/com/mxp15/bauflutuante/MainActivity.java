@@ -227,6 +227,22 @@ public class MainActivity extends Activity {
             "var im=parsed?findNumber(parsed,inviteKeys):null;" +
             "var info={url:String(url).split('?')[0],httpStatus:status,validos:vm,indicados:im};" +
             "if(/receiveReward/i.test(String(url))){window.__bauUltimaRespostaResgate={httpStatus:status};}" +
+            "var isReward=/receiveReward/i.test(String(url));" +
+            "var isTreasure=/treasureBox|treasurebox|chest|\\/box/i.test(String(url));" +
+            "if((isReward||isTreasure)&&window.BauBridge&&window.BauBridge.status){" +
+            "var details='';" +
+            "if(parsed&&typeof parsed==='object'){" +
+            "var code=parsed.code!==undefined?parsed.code:(parsed.errCode!==undefined?parsed.errCode:null);" +
+            "var msg=parsed.message||parsed.msg||parsed.error||parsed.errMsg||'';" +
+            "var success=parsed.success!==undefined?parsed.success:null;" +
+            "details='';" +
+            "if(code!==null)details+=' código='+String(code).slice(0,60);" +
+            "if(success!==null)details+=' success='+String(success);" +
+            "if(msg)details+=' mensagem='+String(msg).replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').slice(0,180);" +
+            "}" +
+            "var endpoint=String(url).split('?')[0];" +
+            "window.BauBridge.status((isReward?'RESPOSTA DO RESGATE: ':'RESPOSTA DA API DO BAÚ: ')+endpoint+' | HTTP '+status+details);" +
+            "}" +
             "window.__bauUltimaRede=info;" +
             "var sig=JSON.stringify(info);" +
             "if(sig!==last){last=sig;console.log('[BAU-FLUTUANTE][REDE]',info);}" +
