@@ -101,9 +101,10 @@ public class MainActivity extends Activity {
 
                 if (isTreasurePage(url)) {
                     if (pageStatus != null) {
-                        pageStatus.setText("Rota do baú carregada. Validando estado real...");
+                        pageStatus.setText("Treasure Box carregado. Escolha um baú e toque nele manualmente. Aguardando a resposta oficial da plataforma.");
                     }
-                    validarEPrepararAbertura(0);
+                    // Não reabre a rota nem dispara cliques ao terminar o carregamento.
+                    // A interação com o baú fica exclusivamente sob controle do usuário.
                 } else if (pageStatus != null) {
                     pageStatus.setText("Página carregada.");
                 }
