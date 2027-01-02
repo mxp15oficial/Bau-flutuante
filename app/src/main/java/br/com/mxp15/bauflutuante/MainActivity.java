@@ -20,6 +20,9 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
 
@@ -216,6 +219,23 @@ floating.setOnClickListener(v -> {
             "}catch(e){console.log('[BAU-FLUTUANTE] Falha na leitura:',e);return 'error';}" +
             "})();";
         webView.evaluateJavascript(js, null);
+        injectResgateBauScript();
+    }
+
+    // Carrega o arquivo JavaScript original sem alterar seu conteúdo.
+    private void injectResgateBauScript() {
+        if (webView == null) return;
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(getAssets().open("acionar-resgate-bau.js"), StandardCharsets.UTF_8))) {
+            StringBuilder source = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                source.append(line).append('\n');
+            }
+            webView.evaluateJavascript(source.toString(), null);
+        } catch (Exception e) {
+            android.util.Log.e("BAU-FLUTUANTE", "Falha ao carregar acionar-resgate-bau.js", e);
+        }
     }
 
     public static void openTreasureFromFloating(Context context) {
