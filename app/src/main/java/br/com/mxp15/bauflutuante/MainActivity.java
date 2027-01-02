@@ -22,6 +22,7 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.text.TextUtils;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.lang.ref.WeakReference;
@@ -60,12 +61,17 @@ public class MainActivity extends Activity {
 
         pageStatus = new TextView(this);
         pageStatus.setTextColor(Color.WHITE);
-        pageStatus.setTextSize(12);
+        pageStatus.setTextSize(11);
         pageStatus.setGravity(Gravity.CENTER_VERTICAL);
-        pageStatus.setPadding(dp(10), dp(5), dp(10), dp(5));
+        pageStatus.setSingleLine(true);
+        pageStatus.setMaxLines(1);
+        pageStatus.setEllipsize(TextUtils.TruncateAt.END);
+        pageStatus.setPadding(dp(10), dp(4), dp(10), dp(4));
         pageStatus.setBackgroundColor(0xFF303030);
         pageStatus.setText("Preparando plataforma...");
-        layout.addView(pageStatus);
+        layout.addView(pageStatus, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(34)
+        ));
 
         webView = new WebView(this);
         webView.setLayoutParams(new LinearLayout.LayoutParams(
@@ -83,7 +89,7 @@ public class MainActivity extends Activity {
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 resgateScriptLoaded = false;
                 if (pageStatus != null) {
-                    pageStatus.setText("Carregando: " + url);
+                    pageStatus.setText("Carregando plataforma...");
                 }
             }
 
@@ -101,7 +107,7 @@ public class MainActivity extends Activity {
 
                 if (isTreasurePage(url)) {
                     if (pageStatus != null) {
-                        pageStatus.setText("Treasure Box carregado. Escolha um baú e toque nele manualmente. Aguardando a resposta oficial da plataforma.");
+                        pageStatus.setText("Treasure Box pronto · escolha um baú e toque nele.");
                     }
                     // Não reabre a rota nem dispara cliques ao terminar o carregamento.
                     // A interação com o baú fica exclusivamente sob controle do usuário.
@@ -190,8 +196,7 @@ public class MainActivity extends Activity {
 
             String targetUrl = target.toString();
             if (pageStatus != null) {
-                pageStatus.setText("Abrindo a rota real do baú: /treasurebox?activityId="
-                    + activityId);
+                pageStatus.setText("Abrindo Treasure Box · atividade " + activityId);
             }
 
             // Navegação real no mesmo WebView: mantém os cookies e a sessão autenticada.
