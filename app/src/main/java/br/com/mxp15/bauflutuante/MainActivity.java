@@ -204,9 +204,13 @@ public class MainActivity extends Activity {
             "try{" +
             "if(!/treasure|chest|box|invite|subordinate|agent|popup|bonus|reward/i.test(String(url)))return;" +
             "var raw=typeof body==='string'?body:JSON.stringify(body||{});" +
-            "var vm=raw.match(/(?:valid(?:Count|People|Users|Num|Sub)?|validos|valid_count|valid_people|valid_num|effectiveCount|effectiveUsers)[^0-9]{0,20}(\\d+)/i);" +
-            "var im=raw.match(/(?:direct(?:Subordinate|Invite)?Count|subordinateCount|inviteCount|invite_num|sub_num|indicados|direct_count)[^0-9]{0,20}(\\d+)/i);" +
-            "var info={url:String(url).split('?')[0],httpStatus:status,validos:vm?Number(vm[1]):null,indicados:im?Number(im[1]):null,amostra:raw.slice(0,500)};" +
+            "var parsed=null;try{parsed=typeof body==='object'&&body!==null?body:JSON.parse(raw);}catch(ignore){}" +
+            "var validKeys=['validcount','validpeople','validusers','validnum','validsubordinatecount','validsubordinates','validmembercount','validmembers','validinvitecount','validinvitees','validagentcount','valid_count','valid_people','valid_users','valid_num','effectivecount','effectiveusers','validos'];" +
+            "var inviteKeys=['directsubordinatecount','directinvitecount','subordinatecount','invitecount','invitenum','subnum','indicados','direct_count','direct_count'];" +
+            "var findNumber=function(root,keys){var found=null;var visit=function(node,depth){if(found!==null||depth>8||node===null||typeof node!=='object')return;Object.keys(node).some(function(k){var v=node[k];var norm=k.replace(/[^a-z0-9_]/gi,'').toLowerCase();if(keys.indexOf(norm)>=0&&typeof v==='number'&&isFinite(v)){found=v;return true;}if(v&&typeof v==='object')visit(v,depth+1);return found!==null;});};visit(root,0);return found;};" +
+            "var vm=parsed?findNumber(parsed,validKeys):null;" +
+            "var im=parsed?findNumber(parsed,inviteKeys):null;" +
+            "var info={url:String(url).split('?')[0],httpStatus:status,validos:vm,indicados:im,amostra:raw.slice(0,500)};" +
             "window.__bauUltimaRede=info;" +
             "var sig=JSON.stringify(info);" +
             "if(sig!==last){last=sig;console.log('[BAU-FLUTUANTE][REDE]',info);}" +
