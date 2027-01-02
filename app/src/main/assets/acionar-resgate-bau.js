@@ -1,147 +1,132 @@
 // acionar-resgate-bau.js
+// Integração segura: identifica os controles visíveis do Treasure Box.
+// A abertura continua sendo feita pelo toque manual do usuário na plataforma.
+// Este arquivo não fabrica elegibilidade, não chama endpoints e não dispara cliques.
+
 (function () {
-  var ultimoCandidatoBau = null;
+  "use strict";
 
-  function estaVisivelEHabilitado(el) {
+  function texto(el) {
+    return String(
+      (el && (el.innerText || el.textContent || el.getAttribute("aria-label") ||
+        el.getAttribute("alt"))) || ""
+    ).replace(/\\s+/g, " ").trim().slice(0, 90);
+  }
+
+  function visivel(el) {
     if (!el || !el.getBoundingClientRect) return false;
-
-    var estilo = window.getComputedStyle(el);
-    var visivel =
-      estilo.display !== "none" &&
-      estilo.visibility !== "hidden" &&
-      parseFloat(estilo.opacity || "1") > 0 &&
-      estilo.pointerEvents !== "none";
-
-    var desabilitado =
-      el.hasAttribute("disabled") ||
-      el.getAttribute("aria-disabled") === "true";
-
-    var rect = el.getBoundingClientRect();
-    var tamanhoOk = rect.width > 12 && rect.height > 12 && rect.height < 320;
-
-    return visivel && !desabilitado && tamanhoOk;
+    var s = window.getComputedStyle(el);
+    var r = el.getBoundingClientRect();
+    return s.display !== "none" &&
+      s.visibility !== "hidden" &&
+      Number(s.opacity || 1) > 0 &&
+      s.pointerEvents !== "none" &&
+      r.width > 12 && r.height > 12 &&
+      r.bottom > 0 && r.right > 0 &&
+      r.top < window.innerHeight && r.left < window.innerWidth;
   }
 
-  function pareceBloqueado(el) {
+  function bloqueado(el) {
     if (!el) return true;
-    var marcador = (
-      (el.className || "") + " " +
-      (el.id || "") + " " +
-      (el.getAttribute("aria-label") || "") + " " +
-      (el.getAttribute("alt") || "") + " " +
-      (el.getAttribute("src") || "")
-    ).toLowerCase();
+    var s = [
+      el.className && (el.className.baseVal || el.className),
+      el.id,
+      el.getAttribute("aria-label"),
+      el.getAttribute("aria-disabled"),
+      el.getAttribute("disabled"),
+      el.getAttribute("src")
+    ].join(" ").toLowerCase();
 
-    return (
-      marcador.includes("lock") ||
-      marcador.includes("locked") ||
-      marcador.includes("cadeado") ||
-      marcador.includes("disabled") ||
-      marcador.includes("bloque")
-    );
+    return el.hasAttribute("disabled") ||
+      el.getAttribute("aria-disabled") === "true" ||
+      /locked|lock-icon|cadeado|bloqueado|disabled/.test(s);
   }
 
-  function localizarBauOuTreasure(filtroExtra) {
-    var termo = filtroExtra ? String(filtroExtra).toLowerCase().trim() : "";
-    var cards = Array.prototype.slice.call(
-      document.querySelectorAll("div, li, a, button, [role='button']")
-    );
-
-    var alvosHabilitados = [];
-
-    for (var i = 0; i < cards.length; i++) {
-      var card = cards[i];
-      if (!estaVisivelEHabilitado(card)) continue;
-
-      var textoCard = (card.innerText || "").toLowerCase();
-      var temReferenciaAlvo =
-        textoCard.includes("baú") ||
-        textoCard.includes("bau") ||
-        textoCard.includes("treasure") ||
-        textoCard.includes("1 pessoa");
-
-      if (!temReferenciaAlvo) continue;
-      if (termo && !textoCard.includes(termo)) continue;
-
-      var rectCard = card.getBoundingClientRect();
-      if (rectCard.width > window.innerWidth * 0.85 || rectCard.height > 260) {
-        continue;
-      }
-
-      var clicavelInterno = card.querySelector(
-        "button, [role='button'], img, a, [class*='chest'], [class*='treasure'], [class*='bau']"
+  function clicavel(el) {
+    if (!el) return false;
+    var role = el.getAttribute("role");
+    var tag = String(el.tagName || "").toLowerCase();
+    return tag === "button" || tag === "a" ||
+      role === "button" || typeof el.onclick === "function" ||
+      /(^|\\s)(van-cell|van-button|button|clickable)(\\s|$)/i.test(
+        String(el.className && (el.className.baseVal || el.className) || "")
       );
-      var alvo = clicavelInterno || card;
-
-      if (!estaVisivelEHabilitado(alvo)) continue;
-      if (pareceBloqueado(alvo) || pareceBloqueado(card)) continue;
-
-      alvosHabilitados.push({
-        elemento: alvo,
-        resumo: (card.innerText || alvo.getAttribute("alt") || "Baú")
-          .replace(/\s+/g, " ")
-          .trim()
-          .slice(0, 100)
-      });
-    }
-
-    var unicos = [];
-    for (var j = 0; j < alvosHabilitados.length; j++) {
-      var jaExiste = unicos.some(function (item) {
-        return item.elemento === alvosHabilitados[j].elemento;
-      });
-      if (!jaExiste) {
-        unicos.push(alvosHabilitados[j]);
-      }
-    }
-
-    ultimoCandidatoBau = unicos.length === 1 ? unicos[0].elemento : null;
-
-    return {
-      total: unicos.length,
-      alvoPronto: Boolean(ultimoCandidatoBau),
-      resumoAlvo: unicos[0] ? unicos[0].resumo : null
-    };
   }
 
-  function acionarResgateBau(confirmar, filtroExtra) {
-    var busca = localizarBauOuTreasure(filtroExtra);
+  function localizar(filtro) {
+    var termo = String(filtro || "").toLowerCase().trim();
+    var nodes = Array.prototype.slice.call(document.querySelectorAll(
+      "[class*='chest'],[class*='treasure'],[class*='bao'],[class*='bau']," +
+      "[data-type*='treasure'],[data-name*='treasure'],button,a,[role='button']"
+    ));
+    var found = [];
+    var seen = [];
 
-    if (!ultimoCandidatoBau) {
-      return {
-        acionado: false,
-        motivo: busca.total === 0
-          ? "Nenhum baú habilitado e desbloqueado encontrado"
-          : "Mais de um candidato encontrado; clique bloqueado por segurança",
-        busca: busca
-      };
-    }
+    nodes.forEach(function (node) {
+      if (!visivel(node)) return;
+      var description = texto(node);
+      var marker = String(
+        (node.className && (node.className.baseVal || node.className)) || ""
+      ) + " " + (node.getAttribute("src") || "") + " " +
+        (node.getAttribute("data-type") || "") + " " +
+        (node.getAttribute("data-name") || "");
+      var match = /ba[uú]|treasure|chest|cofre/i.test(description + " " + marker);
+      if (!match || (termo && !(description + " " + marker).toLowerCase().includes(termo))) return;
 
-    if (confirmar !== true) {
-      return {
-        acionado: false,
-        motivo: "Confirmação não enviada (confirmar !== true)",
-        alvo: busca.resumoAlvo
-      };
-    }
+      var target = node;
+      var parent = node;
+      for (var i = 0; i < 5 && parent && !clicavel(target); i++) {
+        if (clicavel(parent)) target = parent;
+        parent = parent.parentElement;
+      }
+      if (!target || seen.indexOf(target) !== -1) return;
+      seen.push(target);
 
-    ultimoCandidatoBau.dispatchEvent(
-      new MouseEvent("click", {
-        bubbles: true,
-        cancelable: true,
-        view: window
-      })
-    );
+      var rect = target.getBoundingClientRect();
+      found.push({
+        elemento: target,
+        resumo: description || texto(target) || "Baú",
+        habilitado: !bloqueado(target),
+        area: {
+          x: Math.round(rect.x), y: Math.round(rect.y),
+          largura: Math.round(rect.width), altura: Math.round(rect.height)
+        }
+      });
+    });
 
+    var usable = found.filter(function (x) { return x.habilitado; });
     return {
-      acionado: true,
-      motivo: "Clique disparado no alvo confirmado",
-      alvo: busca.resumoAlvo
+      total: found.length,
+      habilitados: usable.length,
+      unico: usable.length === 1,
+      candidatos: found.slice(0, 5).map(function (x) {
+        return {
+          resumo: x.resumo,
+          habilitado: x.habilitado,
+          area: x.area
+        };
+      }),
+      instrucao: usable.length === 1
+        ? "Baú identificado. Toque nele manualmente na página."
+        : "Não há um único baú habilitado identificado com segurança."
     };
   }
 
   window.bauResgate = {
-    localizar: localizarBauOuTreasure,
-    acionar: acionarResgateBau
+    localizar: localizar,
+    estado: function () {
+      return {
+        pagina: location.pathname,
+        atividade: new URL(location.href).searchParams.get("activityId") ||
+          new URL(location.href).searchParams.get("ai") || null,
+        busca: localizar("")
+      };
+    },
+    acionar: function () {
+      return {
+        acionado: false,
+        motivo: "A abertura exige toque manual no controle oficial da plataforma."
+      };
+    }
   };
 })();
