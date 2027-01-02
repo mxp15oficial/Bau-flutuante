@@ -3,15 +3,14 @@ package br.com.mxp15.bauflutuante;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
-import java.lang.ref.WeakReference;
 import android.content.Intent;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
-import android.graphics.Color;
 import android.view.Gravity;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -25,20 +24,25 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
+import org.json.JSONObject;
+import org.json.JSONTokener;
 
 public class MainActivity extends Activity {
 
     private static final int OVERLAY_REQUEST = 501;
+    private static final String FILTRO_BAU = "53,70";
+    private static final String PLATFORM =
+        "https://bet5996b.com/?ai=11&ic=FMB8H2RPRGCY4&ch=15&ph=9bs";
+
     private WebView webView;
     private static WeakReference<MainActivity> activeActivity = new WeakReference<>(null);
     private TextView pageStatus;
     private boolean pendingTreasureOpen = false;
+    private boolean resgateScriptLoaded = false;
 
-    private static final String PLATFORM =
-        "https://bet5996b.com/?ai=11&ic=FMB8H2RPRGCY4&ch=15&ph=9bs";
-
-@Override
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         activeActivity = new WeakReference<>(this);
@@ -50,7 +54,7 @@ public class MainActivity extends Activity {
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setBackgroundColor(0xFF171717);
 
-Button floating = new Button(this);
+        Button floating = new Button(this);
         floating.setText("ATIVAR LUA FLUTUANTE");
         layout.addView(floating);
 
@@ -77,22 +81,30 @@ Button floating = new Button(this);
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
-                pageStatus.setText("Carregando: " + url);
+                resgateScriptLoaded = false;
+                if (pageStatus != null) {
+                    pageStatus.setText("Carregando: " + url);
+                }
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
                 CookieManager.getInstance().flush();
+                installTreasureStatusReader();
+                ensureResgateBauScriptLoaded();
+
                 if (pendingTreasureOpen) {
                     pendingTreasureOpen = false;
                     openTreasureInCurrentOrigin();
                     return;
                 }
+
                 if (isTreasurePage(url)) {
-                    pageStatus.setText("Treasure Box carregado.");
-                    installTreasureStatusReader();
-                    localizarBauParaConfirmacao(0);
-                } else {
+                    if (pageStatus != null) {
+                        pageStatus.setText("Rota do baú carregada. Validando estado real...");
+                    }
+                    validarEPrepararAbertura(0);
+                } else if (pageStatus != null) {
                     pageStatus.setText("Página carregada.");
                 }
             }
@@ -100,20 +112,24 @@ Button floating = new Button(this);
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request,
                                         WebResourceError error) {
-                if (request.isForMainFrame()) {
+                if (request != null && request.isForMainFrame() && pageStatus != null) {
                     String description = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                        ? error.getDescription().toString() : "Falha de carregamento";
+                        && error != null && error.getDescription() != null
+                        ? error.getDescription().toString()
+                        : "Falha de carregamento";
+                    int code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && error != null
+                        ? error.getErrorCode() : -1;
                     pageStatus.setText("ERRO AO ABRIR A PÁGINA: " + description
-                        + " (código " + error.getErrorCode() + "). Verifique a internet e tente novamente.");
+                        + " (código " + code + ").");
                 }
             }
 
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request,
                                             android.webkit.WebResourceResponse response) {
-                if (request.isForMainFrame()) {
-                    pageStatus.setText("ERRO DO SITE: HTTP " + response.getStatusCode()
-                        + ". O servidor recusou ou não encontrou a página.");
+                if (request != null && request.isForMainFrame() && pageStatus != null
+                    && response != null) {
+                    pageStatus.setText("ERRO DO SITE: HTTP " + response.getStatusCode() + ".");
                 }
             }
         });
@@ -122,7 +138,7 @@ Button floating = new Button(this);
         layout.addView(webView);
         setContentView(layout);
 
-floating.setOnClickListener(v -> {
+        floating.setOnClickListener(v -> {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
                 && !Settings.canDrawOverlays(this)) {
                 Intent permission = new Intent(
@@ -139,12 +155,11 @@ floating.setOnClickListener(v -> {
         webView.loadUrl(PLATFORM);
     }
 
-    // Injeta a abertura da rota real no mesmo domínio e no mesmo WebView.
-    // A navegação completa evita depender de referências internas do Vue Router,
-    // que podem não estar expostas no bundle de produção.
     private void openTreasureInCurrentOrigin() {
         if (webView == null) return;
-        pageStatus.setText("Injetando abertura do Treasure Box na sessão atual...");
+        if (pageStatus != null) {
+            pageStatus.setText("Navegando para /treasurebox na sessão atual...");
+        }
         String js =
             "(function(){" +
             "try{" +
@@ -153,34 +168,29 @@ floating.setOnClickListener(v -> {
             "var id=params.get('activityId')||params.get('ai')||'11';" +
             "var target=new URL('/treasurebox',location.origin);" +
             "target.searchParams.set('activityId',id);" +
-            "if(location.pathname.toLowerCase()==='/treasurebox'&&params.get('activityId')===id)return 'already-there';" +
-            "history.pushState({}," + "''," + "target.pathname+target.search);" +
+            "if(location.pathname.toLowerCase()==='/treasurebox'&&params.get('activityId')===id){" +
+            "  return 'already-there';" +
+            "}" +
+            "history.pushState({},'',target.pathname+target.search);" +
             "window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));" +
             "return 'navigating';" +
             "}catch(e){return 'error:'+String(e&&e.message||e);}" +
             "})();";
+
         webView.evaluateJavascript(js, value -> {
             if (pageStatus == null) return;
             if (value != null && value.contains("no-origin")) {
-                pageStatus.setText("Não consegui identificar o domínio da plataforma.");
+                pageStatus.setText("Domínio inválido na sessão atual.");
             } else if (value != null && value.contains("error:")) {
-                pageStatus.setText("Falha na injeção para abrir o Baú: " + value);
-            } else if (value != null && value.contains("already-there")) {
-                pageStatus.setText("Você já está na página do Treasure Box. Lendo os dados...");
-                installTreasureStatusReader();
-                localizarBauParaConfirmacao(0);
-            } else if (value != null && value.contains("navigating")) {
-                pageStatus.setText("Rota do Treasure Box solicitada.");
-                installTreasureStatusReader();
-                localizarBauParaConfirmacao(0);
+                pageStatus.setText("Falha ao solicitar rota do baú: " + value);
             } else {
-                pageStatus.setText("A plataforma não confirmou a navegação para o Treasure Box.");
+                installTreasureStatusReader();
+                ensureResgateBauScriptLoaded();
+                validarEPrepararAbertura(0);
             }
         });
     }
 
-    // Leitura silenciosa do estado exibido pela plataforma.
-    // Não altera o DOM, não remove cadeados e não solicita recompensas.
     private void installTreasureStatusReader() {
         if (webView == null) return;
         String js =
@@ -188,105 +198,77 @@ floating.setOnClickListener(v -> {
             "try{" +
             "if(window.__bauStatusReader)return 'active';" +
             "window.__bauStatusReader=true;" +
+            "window.__bauUltimaRede=null;" +
             "var last='';" +
-            "var netLast='';" +
             "var inspectResponse=function(url,status,body){" +
-            "try{if(!/treasure|chest|box|invite|subordinate|agent|popup/i.test(String(url)))return;" +
+            "try{" +
+            "if(!/treasure|chest|box|invite|subordinate|agent|popup|bonus|reward/i.test(String(url)))return;" +
             "var raw=typeof body==='string'?body:JSON.stringify(body||{});" +
-            "var vm=raw.match(/(?:valid(?:Count|People|Users)?|validos|valid_count|valid_people|effectiveCount|effectiveUsers)[^0-9]{0,20}(\\d+)/i);" +
-            "var im=raw.match(/(?:direct(?:Subordinate|Invite)?Count|subordinateCount|inviteCount|indicados|direct_count)[^0-9]{0,20}(\\d+)/i);" +
-            "var keys=[];try{var obj=typeof body==='object'?body:JSON.parse(raw);if(obj&&typeof obj==='object')keys=Object.keys(obj).slice(0,30);}catch(ignore){}" +
-            "var info={url:String(url).split('?')[0],httpStatus:status,validosEncontrados:vm?Number(vm[1]):null,indicadosEncontrados:im?Number(im[1]):null,chavesJSON:keys};" +
-            "var sig=JSON.stringify(info);if(sig!==netLast){netLast=sig;console.log('[BAU-FLUTUANTE][REDE] Resposta observada:',info);}" +
-            "}catch(ignore){}};" +
-            "if(!window.__bauFetchObserved&&window.fetch){window.__bauFetchObserved=true;var originalFetch=window.fetch;" +
-            "window.fetch=function(){var args=arguments;return originalFetch.apply(this,args).then(function(response){" +
-            "try{var req=args[0];var url=typeof req==='string'?req:(req&&req.url)||'';if(/treasure|chest|box|invite|subordinate|agent|popup/i.test(url)){" +
-            "response.clone().text().then(function(body){inspectResponse(url,response.status,body);}).catch(function(){});}}catch(ignore){}return response;});};}" +
-            "if(!window.__bauXhrObserved&&window.XMLHttpRequest){window.__bauXhrObserved=true;var originalOpen=XMLHttpRequest.prototype.open;" +
-            "XMLHttpRequest.prototype.open=function(method,url){this.__bauObservedUrl=url;return originalOpen.apply(this,arguments);};" +
-            "var originalSend=XMLHttpRequest.prototype.send;XMLHttpRequest.prototype.send=function(){" +
-            "this.addEventListener('load',function(){try{var body=this.responseType===''||this.responseType==='text'?this.responseText:this.response;" +
-            "inspectResponse(this.__bauObservedUrl||'',this.status,body);}catch(ignore){}});return originalSend.apply(this,arguments);};}" +
-            "var scan=function(){" +
+            "var vm=raw.match(/(?:valid(?:Count|People|Users|Num|Sub)?|validos|valid_count|valid_people|valid_num|effectiveCount|effectiveUsers)[^0-9]{0,20}(\\d+)/i);" +
+            "var im=raw.match(/(?:direct(?:Subordinate|Invite)?Count|subordinateCount|inviteCount|invite_num|sub_num|indicados|direct_count)[^0-9]{0,20}(\\d+)/i);" +
+            "var info={url:String(url).split('?')[0],httpStatus:status,validos:vm?Number(vm[1]):null,indicados:im?Number(im[1]):null,amostra:raw.slice(0,500)};" +
+            "window.__bauUltimaRede=info;" +
+            "var sig=JSON.stringify(info);" +
+            "if(sig!==last){last=sig;console.log('[BAU-FLUTUANTE][REDE]',info);}" +
+            "}catch(ignore){}" +
+            "};" +
+            "if(!window.__bauFetchObserved&&window.fetch){" +
+            "window.__bauFetchObserved=true;" +
+            "var origFetch=window.fetch;" +
+            "window.fetch=function(){" +
+            "var args=arguments;" +
+            "return origFetch.apply(this,args).then(function(response){" +
+            "try{" +
+            "var req=args[0];" +
+            "var url=typeof req==='string'?req:(req&&req.url)||'';" +
+            "if(/treasure|chest|box|invite|subordinate|agent|popup|bonus|reward/i.test(url)){" +
+            "response.clone().text().then(function(body){inspectResponse(url,response.status,body);}).catch(function(){});" +
+            "}" +
+            "}catch(ignore){}" +
+            "return response;" +
+            "});" +
+            "};" +
+            "}" +
+            "if(!window.__bauXhrObserved&&window.XMLHttpRequest){" +
+            "window.__bauXhrObserved=true;" +
+            "var origOpen=XMLHttpRequest.prototype.open;" +
+            "XMLHttpRequest.prototype.open=function(method,url){this.__bauUrl=url;return origOpen.apply(this,arguments);};" +
+            "var origSend=XMLHttpRequest.prototype.send;" +
+            "XMLHttpRequest.prototype.send=function(){" +
+            "this.addEventListener('load',function(){" +
+            "try{" +
+            "var body=(this.responseType===''||this.responseType==='text')?this.responseText:this.response;" +
+            "inspectResponse(this.__bauUrl||'',this.status,body);" +
+            "}catch(ignore){}" +
+            "});" +
+            "return origSend.apply(this,arguments);" +
+            "};" +
+            "}" +
+            "window.__lerEstadoReal=function(){" +
             "var t=(document.body&&document.body.innerText)||'';" +
             "var validMatch=t.match(/V[aá]lido\\s*(\\d+)\\s*pessoa(?:\\(s\\)|s)?/i);" +
             "var directMatch=t.match(/Meus\\s+subordinados\\s+diretos\\s*(\\d+)\\s*pessoa(?:\\(s\\)|s)?/i);" +
-            "var validos=validMatch?parseInt(validMatch[1],10):null;" +
-            "var indicados=directMatch?parseInt(directMatch[1],10):null;" +
-            "var estado={indicados:indicados,validos:validos,temDadosValidacao:validMatch!==null,bausVisiveis:!!document.querySelector('[class*=treasure],[class*=chest]')};" +
-            "var signature=JSON.stringify(estado)+'|'+(validMatch?validMatch[0]:'');" +
-            "if(signature!==last){last=signature;console.log('[BAU-FLUTUANTE] Estado lido da página:',estado);}" +
+            "var validosDom=validMatch?parseInt(validMatch[1],10):0;" +
+            "var indicadosDom=directMatch?parseInt(directMatch[1],10):0;" +
+            "var rede=window.__bauUltimaRede||{};" +
+            "var validosReais=(typeof rede.validos==='number')?rede.validos:validosDom;" +
+            "var indicadosReais=(typeof rede.indicados==='number')?rede.indicados:indicadosDom;" +
+            "return {" +
+            "indicados:indicadosReais," +
+            "validos:validosReais," +
+            "temValidacaoVisivel:validMatch!==null," +
+            "httpStatus:rede.httpStatus||null," +
+            "endpoint:rede.url||null" +
             "};" +
-            "scan();" +
-            "window.__bauStatusObserver=new MutationObserver(scan);" +
-            "if(document.body)window.__bauStatusObserver.observe(document.body,{childList:true,subtree:true,characterData:true});" +
+            "};" +
             "return 'active';" +
-            "}catch(e){console.log('[BAU-FLUTUANTE] Falha na leitura:',e);return 'error';}" +
+            "}catch(e){return 'error:'+String(e&&e.message||e);}" +
             "})();";
         webView.evaluateJavascript(js, null);
-        injectResgateBauScript();
     }
 
-    // A Lua localiza o alvo; o clique depende de confirmação manual.
-    private void localizarBauParaConfirmacao(int tentativa) {
-        if (webView == null || isFinishing()) return;
-        final String filtro = "53,70";
-        webView.evaluateJavascript(
-            "(function(){return !!(window.bauResgate&&window.bauResgate.localizar);})()",
-            ready -> {
-                if (!"true".equals(ready)) {
-                    if (tentativa < 12) {
-                        new Handler(Looper.getMainLooper()).postDelayed(
-                            () -> localizarBauParaConfirmacao(tentativa + 1), 500);
-                    } else if (pageStatus != null) {
-                        pageStatus.setText("Lua carregada, mas o localizador do baú não ficou disponível.");
-                    }
-                    return;
-                }
-                webView.evaluateJavascript(
-                    "JSON.stringify(window.bauResgate.localizar('" + filtro + "'))",
-                    raw -> tratarResultadoLocalizacao(raw, filtro));
-            });
-    }
-
-    private void tratarResultadoLocalizacao(String raw, String filtro) {
-        try {
-            Object decoded = new org.json.JSONTokener(raw).nextValue();
-            org.json.JSONObject obj = new org.json.JSONObject(String.valueOf(decoded));
-            int total = obj.optInt("total", 0);
-            boolean pronto = obj.optBoolean("alvoPronto", false);
-            String resumo = obj.optString("resumoAlvo", "Alvo sem descrição");
-            if (total != 1 || !pronto) {
-                if (pageStatus != null) pageStatus.setText(
-                    total == 0 ? "Lua: nenhum baú habilitado encontrado com o filtro 53,70."
-                               : "Lua encontrou " + total + " alvos. Não vou clicar porque o alvo não é único.");
-                return;
-            }
-            new AlertDialog.Builder(this)
-                .setTitle("Confirmar abertura do baú")
-                .setMessage("A Lua encontrou este alvo:\\n\\n" + resumo
-                    + "\\n\\nDeseja tentar abrir? O servidor ainda precisa validar e liberar.")
-                .setNegativeButton("CANCELAR", (dialog, which) -> {
-                    if (pageStatus != null) pageStatus.setText("Abertura cancelada. Nenhum clique foi enviado.");
-                })
-                .setPositiveButton("CONFIRMAR ABERTURA", (dialog, which) -> {
-                    webView.evaluateJavascript(
-                        "JSON.stringify(window.bauResgate.acionar(true,'" + filtro + "'))",
-                        actionResult -> {
-                            if (pageStatus != null) pageStatus.setText(
-                                "Lua enviou a tentativa de clique. Aguardando a validação real da plataforma.");
-                        });
-                })
-                .show();
-        } catch (Exception e) {
-            if (pageStatus != null) pageStatus.setText("Falha ao interpretar a localização do baú.");
-        }
-    }
-
-    // Carrega o arquivo JavaScript original sem alterar seu conteúdo.
-    private void injectResgateBauScript() {
-        if (webView == null) return;
+    private void ensureResgateBauScriptLoaded() {
+        if (webView == null || resgateScriptLoaded) return;
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(getAssets().open("acionar-resgate-bau.js"), StandardCharsets.UTF_8))) {
             StringBuilder source = new StringBuilder();
@@ -294,10 +276,108 @@ floating.setOnClickListener(v -> {
             while ((line = reader.readLine()) != null) {
                 source.append(line).append('\n');
             }
-            webView.evaluateJavascript(source.toString(), null);
+            webView.evaluateJavascript(source.toString(), result -> resgateScriptLoaded = true);
         } catch (Exception e) {
             android.util.Log.e("BAU-FLUTUANTE", "Falha ao carregar acionar-resgate-bau.js", e);
         }
+    }
+
+    private void validarEPrepararAbertura(int tentativa) {
+        if (webView == null || isFinishing()) return;
+        String checkJs =
+            "(function(){" +
+            "if(!window.__lerEstadoReal||!window.bauResgate||!window.bauResgate.localizar){" +
+            "return JSON.stringify({ready:false});" +
+            "}" +
+            "var estado=window.__lerEstadoReal();" +
+            "var loc=window.bauResgate.localizar('" + FILTRO_BAU + "');" +
+            "return JSON.stringify({ready:true,estado:estado,loc:loc});" +
+            "})();";
+
+        webView.evaluateJavascript(checkJs, raw -> {
+            if (isFinishing() || pageStatus == null) return;
+            try {
+                Object decoded = new JSONTokener(raw).nextValue();
+                JSONObject root = new JSONObject(String.valueOf(decoded));
+                boolean ready = root.optBoolean("ready", false);
+                if (!ready) {
+                    if (tentativa < 12) {
+                        new Handler(Looper.getMainLooper()).postDelayed(
+                            () -> validarEPrepararAbertura(tentativa + 1), 500);
+                    } else {
+                        pageStatus.setText("Scripts de validação não ficaram prontos na página.");
+                    }
+                    return;
+                }
+
+                JSONObject estado = root.optJSONObject("estado");
+                JSONObject loc = root.optJSONObject("loc");
+                int validos = estado != null ? estado.optInt("validos", 0) : 0;
+                int indicados = estado != null ? estado.optInt("indicados", 0) : 0;
+                int totalAlvos = loc != null ? loc.optInt("total", 0) : 0;
+                boolean alvoPronto = loc != null && loc.optBoolean("alvoPronto", false);
+                String resumo = loc != null ? loc.optString("resumoAlvo", "Alvo sem descrição") : "Alvo sem descrição";
+
+                if (validos < 1) {
+                    pageStatus.setText("Bloqueado no servidor/conta: Válido " + validos
+                        + " de " + indicados + " indicado(s). Sem validação real para abrir.");
+                    return;
+                }
+
+                if (totalAlvos != 1 || !alvoPronto) {
+                    pageStatus.setText("Alvo inválido ou não único (encontrados: " + totalAlvos + ").");
+                    return;
+                }
+
+                new AlertDialog.Builder(this)
+                    .setTitle("Confirmar abertura do baú")
+                    .setMessage("Subordinados válidos detectados: " + validos
+                        + "\nAlvo: " + resumo
+                        + "\n\nDeseja enviar o clique real para abrir?")
+                    .setNegativeButton("CANCELAR", (dialog, which) -> {
+                        if (pageStatus != null) {
+                            pageStatus.setText("Abertura cancelada pelo usuário.");
+                        }
+                    })
+                    .setPositiveButton("CONFIRMAR ABERTURA", (dialog, which) -> {
+                        dispararEVerificarRetornoReal();
+                    })
+                    .show();
+            } catch (Exception e) {
+                pageStatus.setText("Falha ao ler validação real da página.");
+            }
+        });
+    }
+
+    private void dispararEVerificarRetornoReal() {
+        if (webView == null) return;
+        if (pageStatus != null) {
+            pageStatus.setText("Enviando clique real e aguardando resposta da plataforma...");
+        }
+        webView.evaluateJavascript(
+            "JSON.stringify(window.bauResgate.acionar(true,'" + FILTRO_BAU + "'))",
+            actionRaw -> {
+                new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                    if (webView == null || isFinishing() || pageStatus == null) return;
+                    webView.evaluateJavascript(
+                        "JSON.stringify({estado:window.__lerEstadoReal?window.__lerEstadoReal():null,rede:window.__bauUltimaRede||null})",
+                        postRaw -> {
+                            try {
+                                Object decoded = new JSONTokener(postRaw).nextValue();
+                                JSONObject post = new JSONObject(String.valueOf(decoded));
+                                JSONObject rede = post.optJSONObject("rede");
+                                int statusHttp = rede != null ? rede.optInt("httpStatus", 0) : 0;
+                                JSONObject est = post.optJSONObject("estado");
+                                int validosDepois = est != null ? est.optInt("validos", 0) : 0;
+                                pageStatus.setText("Clique enviado | HTTP: "
+                                    + (statusHttp > 0 ? statusHttp : "sem nova chamada")
+                                    + " | Válidos: " + validosDepois);
+                            } catch (Exception e) {
+                                pageStatus.setText("Clique enviado. Verifique o retorno na tela/rede.");
+                            }
+                        });
+                }, 1200);
+            });
     }
 
     public static void openTreasureFromFloating(Context context) {
@@ -314,7 +394,9 @@ floating.setOnClickListener(v -> {
             if (currentUrl == null || currentUrl.equals("about:blank")
                 || active.webView.getProgress() < 100) {
                 active.pendingTreasureOpen = true;
-                active.pageStatus.setText("Aguardando a plataforma terminar de carregar para abrir o Treasure Box...");
+                if (active.pageStatus != null) {
+                    active.pageStatus.setText("Aguardando carregamento da plataforma...");
+                }
             } else {
                 active.openTreasureInCurrentOrigin();
             }
@@ -323,10 +405,9 @@ floating.setOnClickListener(v -> {
 
     private boolean isTreasurePage(String url) {
         try {
+            if (url == null) return false;
             Uri uri = Uri.parse(url);
             String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase();
-            // ai=11 também existe na URL inicial de indicação da plataforma.
-            // A rota /treasurebox foi identificada no roteamento da interface original.
             return path.equals("/treasurebox") || path.startsWith("/treasurebox/");
         } catch (Exception e) {
             return false;
@@ -355,14 +436,14 @@ floating.setOnClickListener(v -> {
         }
     }
 
-    @Override
+     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
         if (intent != null && intent.getBooleanExtra("open_treasure", false)
             && webView != null) {
             pendingTreasureOpen = true;
-            if (webView.getUrl() != null && !webView.getUrl().equals("about:blank")) {
+            if (webView.getUrl() != null && !"about:blank".equals(webView.getUrl())) {
                 pendingTreasureOpen = false;
                 openTreasureInCurrentOrigin();
             }
