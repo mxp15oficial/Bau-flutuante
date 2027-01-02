@@ -225,23 +225,20 @@ public class MainActivity extends Activity {
             "var findNumber=function(root,keys){var found=null;var visit=function(node,depth){if(found!==null||depth>8||node===null||typeof node!=='object')return;Object.keys(node).some(function(k){var v=node[k];var norm=k.replace(/[^a-z0-9_]/gi,'').toLowerCase();if(keys.indexOf(norm)>=0&&typeof v==='number'&&isFinite(v)){found=v;return true;}if(v&&typeof v==='object')visit(v,depth+1);return found!==null;});};visit(root,0);return found;};" +
             "var vm=parsed?findNumber(parsed,validKeys):null;" +
             "var im=parsed?findNumber(parsed,inviteKeys):null;" +
-            "var info={url:String(url).split('?')[0],httpStatus:status,validos:vm,indicados:im};" +
-            "if(/receiveReward/i.test(String(url))){window.__bauUltimaRespostaResgate={httpStatus:status};}" +
+            "var endpoint=String(url).split('?')[0];" +
+            "var code=parsed&&parsed.code!==undefined?parsed.code:(parsed&&parsed.errCode!==undefined?parsed.errCode:null);" +
+            "var msg=parsed&&(parsed.message||parsed.msg||parsed.error||parsed.errMsg)||'';" +
+            "var success=parsed&&parsed.success!==undefined?parsed.success:null;" +
+            "var details='';if(code!==null)details+=' código='+String(code).slice(0,60);if(success!==null)details+=' success='+String(success);if(msg)details+=' mensagem='+String(msg).replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').slice(0,140);" +
+            "var info={url:endpoint,httpStatus:status,validos:vm,indicados:im,code:code,message:String(msg).slice(0,140)};" +
+            "window.__bauHistoricoRede=window.__bauHistoricoRede||[];" +
+            "window.__bauHistoricoRede.push(info);if(window.__bauHistoricoRede.length>8)window.__bauHistoricoRede.shift();" +
+            "if(/receiveReward/i.test(String(url))){window.__bauUltimaRespostaResgate=info;}" +
             "var isReward=/receiveReward/i.test(String(url));" +
             "var isTreasure=/treasureBox|treasurebox|chest|\\/box/i.test(String(url));" +
             "if((isReward||isTreasure)&&window.BauBridge&&window.BauBridge.status){" +
-            "var details='';" +
-            "if(parsed&&typeof parsed==='object'){" +
-            "var code=parsed.code!==undefined?parsed.code:(parsed.errCode!==undefined?parsed.errCode:null);" +
-            "var msg=parsed.message||parsed.msg||parsed.error||parsed.errMsg||'';" +
-            "var success=parsed.success!==undefined?parsed.success:null;" +
-            "details='';" +
-            "if(code!==null)details+=' código='+String(code).slice(0,60);" +
-            "if(success!==null)details+=' success='+String(success);" +
-            "if(msg)details+=' mensagem='+String(msg).replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').slice(0,180);" +
-            "}" +
-            "var endpoint=String(url).split('?')[0];" +
-            "window.BauBridge.status((isReward?'RESPOSTA DO RESGATE: ':'RESPOSTA DA API DO BAÚ: ')+endpoint+' | HTTP '+status+details);" +
+            "var hist=window.__bauHistoricoRede.slice(-5).map(function(x,i){return (i+1)+') '+x.url+' | HTTP '+x.httpStatus+(x.code!==null?' código='+x.code:'')+(x.message?' mensagem='+x.message:'');}).join(' || ');" +
+            "window.BauBridge.status('HISTÓRICO API DO BAÚ: '+hist);" +
             "}" +
             "window.__bauUltimaRede=info;" +
             "var sig=JSON.stringify(info);" +
