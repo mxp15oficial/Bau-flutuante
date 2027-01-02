@@ -10,7 +10,7 @@
     return String(
       (el && (el.innerText || el.textContent || el.getAttribute("aria-label") ||
         el.getAttribute("alt"))) || ""
-    ).replace(/\\s+/g, " ").trim().slice(0, 90);
+    ).replace(/\s+/g, " ").trim().slice(0, 90);
   }
 
   function visivel(el) {
@@ -48,7 +48,7 @@
     var tag = String(el.tagName || "").toLowerCase();
     return tag === "button" || tag === "a" ||
       role === "button" || typeof el.onclick === "function" ||
-      /(^|\\s)(van-cell|van-button|button|clickable)(\\s|$)/i.test(
+      /(^|\s)(van-cell|van-button|button|clickable)(\s|$)/i.test(
         String(el.className && (el.className.baseVal || el.className) || "")
       );
   }
@@ -129,4 +129,7 @@
       };
     }
   };
+
+  // Sinaliza ao Android que a instalação terminou corretamente.
+  return true;
 })();
