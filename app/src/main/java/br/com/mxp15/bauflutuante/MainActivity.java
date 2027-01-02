@@ -242,10 +242,19 @@ public class MainActivity extends Activity {
             "xhr.addEventListener('timeout',function(){finish(id,0,'Tempo esgotado','TIMEOUT');});" +
             "xhr.addEventListener('abort',function(){finish(id,0,'Requisição cancelada','CANCELADA');});}" +
             "return origSend.apply(this,arguments);};}" +
-            "if(!window.__bauTrustedClickObserved){" +
-            "window.__bauTrustedClickObserved=true;document.addEventListener('click',function(ev){if(!ev||!ev.isTrusted)return;var el=ev.target;try{if(el&&el.nodeType===3)el=el.parentElement;var target=el&&el.closest?el.closest('button,a,[role=button],canvas,[class*=chest],[class*=box]'):el;if(!target)return;" +
-            "var desc=String(target.tagName||'element').toLowerCase();if(target.id)desc+='#'+String(target.id).slice(0,50);var txt=String(target.innerText||target.getAttribute&&target.getAttribute('aria-label')||'').replace(/\\s+/g,' ').trim().slice(0,70);if(txt)desc+=' \"'+txt+'\"';" +
-            "add({id:'click_'+Date.now(),method:'USER_TAP',url:safePath(location.href),stage:'TOQUE MANUAL DETECTADO: '+desc,httpStatus:null,code:null,message:'Nenhuma ação foi automatizada.',time:Date.now()});}catch(ignore){}},true);}" +
+            "if(!window.__bauTrustedPointerObserved){" +
+            "window.__bauTrustedPointerObserved=true;window.__bauLastPointerLog=null;" +
+            "var describeNode=function(n){if(!n||n.nodeType!==1)return null;var tag=String(n.tagName||'').toLowerCase();var id=n.id?'#'+String(n.id).slice(0,40):'';var cls='';try{cls=String(n.className&&n.className.baseVal!==undefined?n.className.baseVal:n.className||'').trim().split(/\\s+/).filter(Boolean).slice(0,4).join('.');}catch(ignore){}" +
+            "var role=n.getAttribute&&n.getAttribute('role')||'';var aria=n.getAttribute&&n.getAttribute('aria-label')||'';var data=[];try{for(var i=0;i<n.attributes.length;i++){var a=n.attributes[i];if(/^data-(id|type|name|key|index|status)$/i.test(a.name))data.push(a.name+'='+String(a.value).slice(0,35));}}catch(ignore){}" +
+            "var txt=String(aria||n.innerText||n.textContent||'').replace(/\\s+/g,' ').trim().slice(0,55);var rect=null;try{var b=n.getBoundingClientRect();rect={x:Math.round(b.x),y:Math.round(b.y),w:Math.round(b.width),h:Math.round(b.height)};}catch(ignore){}" +
+            "return {node:tag+id+(cls?'.'+cls:''),role:role,aria:aria.slice(0,50),text:txt,data:data,rect:rect};};" +
+            "var recordTouch=function(ev,source){if(!ev||!ev.isTrusted)return;var now=Date.now();var x=Number(ev.clientX)||0;var y=Number(ev.clientY)||0;var prev=window.__bauLastPointerLog;" +
+            "if(source==='click'&&prev&&now-prev.time<900&&Math.abs(x-prev.x)<8&&Math.abs(y-prev.y)<8)return;" +
+            "var nodes=[];try{var p=typeof ev.composedPath==='function'?ev.composedPath():[];if(!p.length){var n=ev.target;while(n&&n.nodeType===1&&nodes.length<6){nodes.push(describeNode(n));n=n.parentElement;}}else{for(var j=0;j<p.length&&nodes.length<6;j++){var item=describeNode(p[j]);if(item)nodes.push(item);}}}catch(ignore){}" +
+            "var entry={id:'tap_'+now+'_'+source,method:'USER_TAP',url:safePath(location.href),stage:'TOQUE MANUAL ('+source+')',httpStatus:null,code:null,message:'Coordenadas '+x+','+y+' | pointer='+String(ev.pointerType||'')+' | cadeia DOM: '+JSON.stringify(nodes).slice(0,1100),time:now,coords:{x:x,y:y},trusted:true,nodes:nodes};" +
+            "window.__bauLastPointerLog={time:now,x:x,y:y};add(entry);};" +
+            "document.addEventListener('pointerup',function(ev){recordTouch(ev,'pointerup');},true);" +
+            "document.addEventListener('click',function(ev){recordTouch(ev,'click');},true);}" +
             "window.__lerEstadoReal=function(){var t=(document.body&&document.body.innerText)||'';var validMatch=t.match(/V[aá]lido\\s*[:：-]?\\s*(\\d+)\\s*pessoa(?:\\(s\\)|s)?/i);var directMatch=t.match(/Meus\\s+subordinados\\s+diretos\\s*[:：-]?\\s*(\\d+)\\s*pessoa(?:\\(s\\)|s)?/i);return {indicados:directMatch?parseInt(directMatch[1],10):null,validos:validMatch?parseInt(validMatch[1],10):null,temValidacaoVisivel:validMatch!==null,ultimaRespostaResgate:window.__bauUltimaRespostaResgate||null,historico:window.__bauHistoricoRede.slice(-8)};};" +
             "publish();return 'active';" +
             "}catch(e){return 'error:'+String(e&&e.message||e);}" +
