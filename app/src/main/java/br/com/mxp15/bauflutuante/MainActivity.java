@@ -1,12 +1,15 @@
 package br.com.mxp15.bauflutuante;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import java.lang.ref.WeakReference;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.graphics.Color;
 import android.view.Gravity;
@@ -88,6 +91,7 @@ Button floating = new Button(this);
                 if (isTreasurePage(url)) {
                     pageStatus.setText("Treasure Box carregado.");
                     installTreasureStatusReader();
+                    localizarBauParaConfirmacao(0);
                 } else {
                     pageStatus.setText("Página carregada.");
                 }
@@ -164,9 +168,11 @@ floating.setOnClickListener(v -> {
             } else if (value != null && value.contains("already-there")) {
                 pageStatus.setText("Você já está na página do Treasure Box. Lendo os dados...");
                 installTreasureStatusReader();
+                localizarBauParaConfirmacao(0);
             } else if (value != null && value.contains("navigating")) {
                 pageStatus.setText("Rota do Treasure Box solicitada.");
                 installTreasureStatusReader();
+                localizarBauParaConfirmacao(0);
             } else {
                 pageStatus.setText("A plataforma não confirmou a navegação para o Treasure Box.");
             }
@@ -220,6 +226,62 @@ floating.setOnClickListener(v -> {
             "})();";
         webView.evaluateJavascript(js, null);
         injectResgateBauScript();
+    }
+
+    // A Lua localiza o alvo; o clique depende de confirmação manual.
+    private void localizarBauParaConfirmacao(int tentativa) {
+        if (webView == null || isFinishing()) return;
+        final String filtro = "53,70";
+        webView.evaluateJavascript(
+            "(function(){return !!(window.bauResgate&&window.bauResgate.localizar);})()",
+            ready -> {
+                if (!"true".equals(ready)) {
+                    if (tentativa < 12) {
+                        new Handler(Looper.getMainLooper()).postDelayed(
+                            () -> localizarBauParaConfirmacao(tentativa + 1), 500);
+                    } else if (pageStatus != null) {
+                        pageStatus.setText("Lua carregada, mas o localizador do baú não ficou disponível.");
+                    }
+                    return;
+                }
+                webView.evaluateJavascript(
+                    "JSON.stringify(window.bauResgate.localizar('" + filtro + "'))",
+                    raw -> tratarResultadoLocalizacao(raw, filtro));
+            });
+    }
+
+    private void tratarResultadoLocalizacao(String raw, String filtro) {
+        try {
+            Object decoded = new org.json.JSONTokener(raw).nextValue();
+            org.json.JSONObject obj = new org.json.JSONObject(String.valueOf(decoded));
+            int total = obj.optInt("total", 0);
+            boolean pronto = obj.optBoolean("alvoPronto", false);
+            String resumo = obj.optString("resumoAlvo", "Alvo sem descrição");
+            if (total != 1 || !pronto) {
+                if (pageStatus != null) pageStatus.setText(
+                    total == 0 ? "Lua: nenhum baú habilitado encontrado com o filtro 53,70."
+                               : "Lua encontrou " + total + " alvos. Não vou clicar porque o alvo não é único.");
+                return;
+            }
+            new AlertDialog.Builder(this)
+                .setTitle("Confirmar abertura do baú")
+                .setMessage("A Lua encontrou este alvo:\\n\\n" + resumo
+                    + "\\n\\nDeseja tentar abrir? O servidor ainda precisa validar e liberar.")
+                .setNegativeButton("CANCELAR", (dialog, which) -> {
+                    if (pageStatus != null) pageStatus.setText("Abertura cancelada. Nenhum clique foi enviado.");
+                })
+                .setPositiveButton("CONFIRMAR ABERTURA", (dialog, which) -> {
+                    webView.evaluateJavascript(
+                        "JSON.stringify(window.bauResgate.acionar(true,'" + filtro + "'))",
+                        actionResult -> {
+                            if (pageStatus != null) pageStatus.setText(
+                                "Lua enviou a tentativa de clique. Aguardando a validação real da plataforma.");
+                        });
+                })
+                .show();
+        } catch (Exception e) {
+            if (pageStatus != null) pageStatus.setText("Falha ao interpretar a localização do baú.");
+        }
     }
 
     // Carrega o arquivo JavaScript original sem alterar seu conteúdo.
