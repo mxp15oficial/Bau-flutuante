@@ -220,8 +220,8 @@ public class MainActivity extends Activity {
             "var safePath=function(raw){try{var u=new URL(String(raw||''),location.href);return u.origin+u.pathname;}catch(e){return String(raw||'').split('?')[0].slice(0,180);}};" +
             "var relevant=function(raw){return /treasure|chest|box|invite|subordinate|agent|popup|bonus|reward/i.test(String(raw||''));};" +
             "var publish=function(){try{sessionStorage.setItem(KEY,JSON.stringify(window.__bauHistoricoRede.slice(-20)));}catch(ignore){}" +
-            "var last=window.__bauHistoricoRede.slice(-8);" +
-            "if(window.BauBridge&&window.BauBridge.status&&last.length){var out=last.map(function(x,i){return (i+1)+') '+x.method+' '+x.url+' | '+x.stage+(x.httpStatus?' HTTP '+x.httpStatus:'')+(x.code!==null&&x.code!==undefined?' código='+x.code:'')+(x.message?' '+x.message:'');}).join(' || ');window.BauBridge.status('MONITOR DO BAÚ: '+out);}};" +
+            "var last=window.__bauHistoricoRede.length?window.__bauHistoricoRede[window.__bauHistoricoRede.length-1]:null;" +
+            "if(window.BauBridge&&window.BauBridge.status&&last){var label=last.method==='USER_TAP'?'último toque em '+String(last.url||'').replace(/^https?:\\/\\/[^/]+/,'').slice(0,42):( /receivereward/i.test(last.url||'')?'resposta do resgate': 'atividade de rede');var detail=last.httpStatus?' · HTTP '+last.httpStatus:'';if(last.code!==null&&last.code!==undefined)detail+=' · código '+String(last.code).slice(0,18);window.BauBridge.status('Monitor ativo · '+label+detail);}};" +
             "var add=function(item){window.__bauHistoricoRede.push(item);if(window.__bauHistoricoRede.length>20)window.__bauHistoricoRede.shift();publish();};" +
             "var parseResponse=function(body){var parsed=null;try{parsed=typeof body==='object'&&body!==null?body:JSON.parse(String(body||''));}catch(ignore){}" +
             "var code=parsed&&parsed.code!==undefined?parsed.code:(parsed&&parsed.errCode!==undefined?parsed.errCode:null);" +
