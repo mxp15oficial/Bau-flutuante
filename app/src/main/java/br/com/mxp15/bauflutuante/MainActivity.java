@@ -182,7 +182,7 @@ public class MainActivity extends Activity {
 
             Uri target = current.buildUpon()
                 .clearQuery()
-                .clearFragment()
+                .fragment(null)
                 .encodedPath("/treasurebox")
                 .appendQueryParameter("activityId", activityId)
                 .build();
